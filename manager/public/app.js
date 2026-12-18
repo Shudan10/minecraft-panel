@@ -76,7 +76,7 @@ const escapeHtml = (value) =>
  *
  * A button is disabled while its request is out, and then the next poll
  * re-renders the card it sits on and switches it straight back on -- the
- * Tailscale HTTPS switches, the allow-list switch -- so a second click goes in
+ * allow-list switch, for one -- so a second click goes in
  * behind the first while the first is still running. Every render that sets
  * `disabled` asks here first, and a control is let go of on every way its
  * request can end, failures included, so nothing is left greyed out either.
@@ -224,12 +224,10 @@ function showApp() {
     $('page-title').textContent =
         document.querySelector('.nav-item.active .label')?.textContent ??
         document.querySelector('.sys-item.active .sys-label')?.textContent ??
-        'Overview';
+        'Server';
     startPolling();
     loadApps();
-    loadTunnel();
-    // For the sidebar dot, and the HTTPS addresses on each app's page.
-    loadTailscale();
+    loadMinecraftPlayers();
     // Drive discovery runs a container, so this is the one load that costs
     // something. Once on sign-in is enough -- Rescan is there for the moment a
     // drive is plugged in afterwards.
@@ -283,13 +281,10 @@ function selectTab(name) {
     }
     $('page-title').textContent = title;
     // Read on arrival rather than polled: nothing on it changes by itself.
-    if (name === 'global') {
-        loadGlobal().catch(() => {});
-        // Asked on arrival, but not on every visit: the hourly scan covers the
-        // rest, and Check all is there for right now.
-        buildAppUpdateRows();
-        if (Date.now() - appsCheckedAt > 10 * 60_000) checkAllApps();
-    }
+    if (name === 'global' || name === 'updates') loadGlobal().catch(() => {});
+    // Asked on arrival, but not on every visit: the hourly scan covers the
+    // rest, and Check for update is there for right now.
+    if (name === 'updates' && Date.now() - imageCheckedAt > 10 * 60_000) checkMinecraftImage();
     if (name === 'backups') {
         loadBackup().catch(() => {});
         if (activeSubtab('backups') === 'backups-restore') loadRestore().catch(() => {});
@@ -297,19 +292,11 @@ function selectTab(name) {
     // This one does change by itself, but the stream pushes those changes --
     // this is the first paint.
     if (name === 'queue') loadQueue();
-    // Asked on arrival: the tunnel's health is Cloudflare's to report, live.
-    if (name === 'tunnel') loadTunnel();
-    // Devices come and go, so this is read fresh on arrival too.
-    if (name === 'tailscale') {
-        loadTailscale();
-        if (activeSubtab('tailscale') === 'ts-mullvad') loadMullvad();
-    }
     // The player lists change by themselves -- people join and leave -- so
-    // they are fetched on arrival and then kept fresh while the tab is open.
-    if (name === 'minecraft') {
-        loadMinecraftPlayers();
-        if (activeSubtab('minecraft') === 'minecraft-worlds') loadMinecraftWorlds();
-    }
+    // they are fetched on arrival and then kept fresh while the page is open.
+    if (name === 'server' || name === 'players') loadMinecraftPlayers();
+    if (name === 'worlds') loadMinecraftWorlds();
+    if (name === 'log') loadMinecraftLog();
     // On the drawer layout, picking a destination should get out of the way.
     if (MOBILE()) closeDrawer();
 }
@@ -333,8 +320,7 @@ for (const button of document.querySelectorAll('.subtab-btn')) {
     button.addEventListener('click', () => selectSubtab(button.closest('section'), button.dataset.subtab));
 }
 
-// A button elsewhere on a page that opens one of its sub-tabs, like the link
-// from the Tunnel tab's connect form to the Setup API token guide.
+// A button elsewhere on a page that opens one of its sub-tabs.
 for (const button of document.querySelectorAll('[data-goto-subtab]')) {
     button.addEventListener('click', () => selectSubtab(button.closest('section'), button.dataset.gotoSubtab));
 }
@@ -356,11 +342,10 @@ const navSwitch = (service) => document.querySelector(`[data-service="${service}
  * only case worth walking over to look at.
  */
 /**
- * Where a tab's name and its lifecycle key are different words. Empty today --
- * every tab happens to be named after its service -- but the indirection is
- * what stops the next app that isn't from being a special case here.
+ * Where a tab's name and its lifecycle key are different words: the Server
+ * page carries the Minecraft service's dot.
  */
-const HEALTH_KEYS = {};
+const HEALTH_KEYS = { server: 'minecraft' };
 
 /**
  * The dot beside a service.
@@ -399,7 +384,7 @@ function setNavHealth(tab, state) {
  * They used to run in the background: a toast, and a log in the corner. That
  * reads as though the panel can do several of these at once, and it cannot --
  * there is one docker daemon, and the jobs queue. Clicking a switch while
- * Nextcloud was building put a five-second stop behind a twenty-minute build,
+ * an image was downloading put a five-second stop behind a twenty-minute one,
  * which from the outside is indistinguishable from a switch that does nothing.
  *
  * So: one at a time, everything else covered and blurred while it runs, the log
@@ -421,8 +406,8 @@ const earlyEnds = new Map();
 /**
  * How far along the thing in the overlay is.
  *
- * There is no honest single number for "install Nextcloud": it is a docker
- * build, and docker does not know how long it has left any more than we do. What there is, is a log that says what has happened, so the
+ * There is no honest single number for "install the server": it is a docker
+ * pull, and docker does not know how long it has left any more than we do. What there is, is a log that says what has happened, so the
  * bar is driven entirely by that -- every position it takes is something the
  * job has actually reported, and it only ever moves forwards.
  *
@@ -431,16 +416,6 @@ const earlyEnds = new Map();
  * clock beside it is the other real number on offer.
  */
 const ACTION_MARKS = [
-    // Connecting to Cloudflare and publishing a name: the lines tunnel.js
-    // reports, mostly spent waiting on Cloudflare.
-    [/^Checking the token with Cloudflare/i, 0.08],
-    [/^Finding or creating the tunnel/i, 0.25],
-    [/^Starting the connector/i, 0.55],
-    [/^The tunnel is up/i, 0.97],
-    [/^Pointing .* at the tunnel/i, 0.3],
-    [/^DNS record added|record was already in place/i, 0.6],
-    [/ is at https:\/\//i, 0.9],
-
     // Our own phase lines, from lifecycle.js and the routes.
     [/^Building /i, 0.04],
     [/^Removing the .* containers/i, 0.2],
@@ -524,14 +499,13 @@ function progressFromLine(line) {
 
     /*
      * Backups are one step after another, each starting with a "> " line --
-     * an app, then Nextcloud's file folders -- and the bar moves a step's
+     * the server, then the panel's settings -- and the bar moves a step's
      * share at a time.
      *
-     * Inside the file copy, rsync's own percentage fills in that step's share:
-     * the only job here that can report a real one. Scoped to the backup
-     * action, because the shape is generic enough ("123,456  45%") that letting
-     * it run against every job would let some other tool's output drive the
-     * bar backwards.
+     * A percentage in a copy's output fills in that step's share. Scoped to
+     * the backup action, because the shape is generic enough ("123,456  45%")
+     * that letting it run against every job would let some other tool's
+     * output drive the bar backwards.
      */
     if (pendingAction.key === 'snapshots') {
         const total = pendingAction.snapTotal || 1;
@@ -822,7 +796,7 @@ function closeAction() {
     // drives, which starts a container, and doing that after every install,
     // start and stop was the panel's most expensive habit for a card nobody
     // was looking at. Rescan is there for a drive plugged in meanwhile.
-    const reloads = [loadServices, refreshStatus, loadApps, loadTunnel];
+    const reloads = [loadServices, refreshStatus, loadApps];
     if (backupOnScreen()) reloads.push(loadBackup);
     for (const reload of reloads) {
         Promise.resolve(reload()).catch(() => {});
@@ -1003,8 +977,8 @@ const ACTION_VERBS = { start: 'Starting', stop: 'Stopping', restart: 'Restarting
  * Every switch does the same thing to a different key, so the key drives the
  * request directly. There used to be a SERVICE_ACTIONS map here holding one
  * `start(key)` per service, which meant a switch in the markup and an entry in
- * a map had to be kept in step by hand -- and Jellyfin's switch shipped without
- * its entry, so toggling it off died on "SERVICE_ACTIONS[service] is not a
+ * a map had to be kept in step by hand -- and a switch that shipped without
+ * its entry died, when toggled off, on "SERVICE_ACTIONS[service] is not a
  * function" instead of stopping the container.
  *
  * The server route is already generic (it validates the key against the
@@ -1018,9 +992,6 @@ const setRunning = (key, on, headers) =>
 /* Display names only. A missing entry falls back to the key, which reads badly
    but still works -- unlike the map above, this one cannot break anything. */
 const SERVICE_NAMES = {
-    nextcloud: 'Nextcloud',
-    jellyfin: 'Jellyfin',
-    mealplan: 'Family Hub',
     minecraft: 'Minecraft',
 };
 
@@ -1100,12 +1071,9 @@ window.addEventListener('resize', () => {
 // --------------------------------------------------------------- overview ---
 
 /**
- * The landing page is about the machine, not about any one app.
- *
- * A home server has no single number worth putting in the middle of a screen,
- * so this is the short honest list: how much disk and memory are left, how long
- * it has been up, and which of the stack's containers are actually running.
- * Disk first, because filling it up is the thing that actually goes wrong.
+ * The machine page: how much disk and memory are left, how long it has been
+ * up, and which of the stack's containers are actually running. Disk first,
+ * because filling it up is the thing that actually goes wrong.
  */
 let pollTimer = null;
 
@@ -1329,7 +1297,7 @@ async function refreshStatus() {
     const ts = h.tailscale;
     $('ov-tailscale').textContent = ts
         ? [ts.name, ts.ip].filter(Boolean).join(' · ')
-        : 'Not on a tailnet. Install Tailscale on this machine and sign in, and every app gets an address that works from your other Tailscale devices.';
+        : 'Not on a tailnet. With Tailscale installed and signed in on this machine, friends on your tailnet can join the server without port forwarding.';
     $('ov-tailscale').classList.toggle('muted', !ts);
     $('ov-hostname').textContent = h.hostname ?? '–';
     $('ov-platform').textContent = `${h.platform ?? '–'} (${h.arch ?? '?'})`;
@@ -1338,7 +1306,7 @@ async function refreshStatus() {
     // One minute, five, fifteen -- the three the kernel reports, in that order.
     $('ov-load').textContent = h.loadAverage?.length ? h.loadAverage.join('  ') : '–';
 
-    // The LAN and Tailscale addresses the app pages build their links from.
+    // The LAN and Tailscale addresses the join addresses are built from.
     refreshAppLinks();
 
     renderMeter('ov-disk', h.disk, 'Disk usage');
@@ -1348,12 +1316,6 @@ async function refreshStatus() {
         detail: [h.cpu.cores && `${h.cpu.cores} cores`, h.cpu.model].filter(Boolean).join(' · '),
     }, 'Processor usage');
     renderContainers(h.containers);
-
-    // The dot that is not an app: off until an account is connected, then
-    // green while the connector runs. The panel itself is always up if this
-    // line is running at all.
-    const t = s.tunnel ?? {};
-    setNavHealth('tunnel', !t.connected ? 'off' : t.running ? 'ok' : 'bad');
 }
 
 // ------------------------------------------------------------------- apps ---
@@ -1363,10 +1325,10 @@ let appsState = null;
 /*
  * Settings somebody has changed and not yet applied.
  *
- * loadApps runs after every job, every tunnel and Tailscale change and every
- * time the overlay closes, and it used to write the saved settings back over
- * every field each time. So: tick two boxes, change a port, publish a name on
- * the Tunnel tab, come back -- and the form said what was saved an hour ago,
+ * loadApps runs after every job and every time the overlay closes, and it used
+ * to write the saved settings back over every field each time. So: tick two
+ * boxes, change a port, go to another page, come back -- and the form said
+ * what was saved an hour ago,
  * and Apply would have sent that. Whatever was being edited was quietly gone.
  *
  * A form is dirty from its first input or change until it is applied, or until
@@ -1379,19 +1341,14 @@ const dirtyForms = new Set();
 /** The fields each form owns. Built on demand: MC_* are defined further down. */
 const formFields = (name) =>
     ({
-        nextcloud: ['nextcloud-pub-web', 'nextcloud-port', 'nextcloud-user', 'nextcloud-domains'],
-        jellyfin: ['jellyfin-pub-web', 'jellyfin-port', 'jellyfin-hwaccel'],
-        mealplan: ['mealplan-pub-web', 'mealplan-port'],
         minecraft: [...Object.values(MC_CHECKS), ...Object.values(MC_FIELDS)],
         backup: [
             'backup-destination', 'snap-enabled', 'snap-keep',
-            ...['nextcloud', 'nextcloud-files', 'jellyfin', 'mealplan', 'minecraft', 'panel'].map((k) => `snap-svc-${k}`),
+            ...['minecraft', 'panel'].map((k) => `snap-svc-${k}`),
         ],
     })[name] ?? [];
 
-// Spelled out rather than built from APP_KEYS, which is declared further down
-// and would not exist yet when this line runs.
-const FORM_NAMES = ['nextcloud', 'jellyfin', 'mealplan', 'minecraft', 'backup'];
+const FORM_NAMES = ['minecraft', 'backup'];
 
 function setFormDirty(name, dirty) {
     if (dirty) dirtyForms.add(name);
@@ -1421,7 +1378,7 @@ for (const name of FORM_NAMES) {
         setFormDirty(name, false);
         // Read back fresh rather than restored from a copy, so it is what the
         // server has now, not what it had when the editing started.
-        Promise.resolve(name === 'backup' ? loadBackup().then(renderMirrorFolders) : loadApps()).catch(() => {});
+        Promise.resolve(name === 'backup' ? loadBackup() : loadApps()).catch(() => {});
     });
 }
 
@@ -1430,188 +1387,25 @@ async function loadApps() {
     appsState = r;
     const c = r.config;
 
-    // Defaults here as well as on the server. This whole function is one long
-    // sequence of assignments, so a single missing key used to throw and leave
-    // every field below it unpopulated, which the next save then posted back as
-    // empty values. Nothing in here should be able to do that again.
-    if (!isDirty('nextcloud')) {
-        $('nextcloud-pub-web').checked = c.nextcloud?.publish?.web !== false;
-        $('nextcloud-port').value = c.nextcloud?.hostPort ?? 8080;
-        $('nextcloud-user').value = c.nextcloud?.adminUser ?? 'admin';
-        $('nextcloud-domains').value = c.nextcloud?.trustedDomains ?? 'localhost';
-        // Held in a variable rather than read back off the DOM: the list is
-        // rows of text with a remove button each, and rebuilding it from the
-        // config on every render is what keeps the two from drifting.
-        sharedPaths = [...(c.nextcloud?.sharedPaths ?? [])];
-        renderSharedPaths();
-    }
-    renderAppState('nextcloud', r.apps.nextcloud);
-    loadNextcloudAdmin();
-
-    // --- Jellyfin ---
-    if (!isDirty('jellyfin')) {
-        $('jellyfin-pub-web').checked = c.jellyfin?.publish?.web !== false;
-        $('jellyfin-port').value = c.jellyfin?.hostPort ?? 8096;
-        $('jellyfin-hwaccel').checked = Boolean(c.jellyfin?.hardwareAcceleration);
-        mediaPaths = [...(c.jellyfin?.mediaPaths ?? [])];
-        renderMediaPaths();
-    }
-    renderAppState('jellyfin', r.apps.jellyfin);
-
-    // --- Meal Plan ---
-    if (!isDirty('mealplan')) {
-        $('mealplan-pub-web').checked = c.mealplan?.publish?.web !== false;
-        $('mealplan-port').value = c.mealplan?.hostPort ?? 8083;
-    }
-    renderAppState('mealplan', r.apps.mealplan);
-    loadMealPlanPassword();
-
-    // --- Minecraft ---
     if (!isDirty('minecraft')) fillMinecraftSettings(c.minecraft ?? {});
     renderAppState('minecraft', r.apps.minecraft);
 
     // Everything above was drawn from the addresses known right now.
     appLinkInputs = appLinkSignature();
 
-    for (const app of APP_KEYS) {
-        const running = Boolean(r.apps[app]?.container?.running);
-        setNavHealth(app, !c[app]?.enabled ? 'off' : running ? 'ok' : 'bad');
-    }
+    const running = Boolean(r.apps.minecraft?.container?.running);
+    setNavHealth('server', !c.minecraft?.enabled ? 'off' : running ? 'ok' : 'bad');
 }
 
-/** Every app with a tab of its own. The loops below are driven by this. */
-const APP_KEYS = ['nextcloud', 'jellyfin', 'mealplan', 'minecraft'];
+/** The apps the loops below are driven by: the one server. */
+const APP_KEYS = ['minecraft'];
 
-/**
- * The ways in to an app: the one on this network, and the one from outside.
- *
- * Both are shown when both exist, because they are not interchangeable. The
- * public address goes through Cloudflare and the tunnel; the local one is a
- * straight line to the container and keeps working when either is down --
- * which is exactly when somebody needs it. Showing only the public one turns
- * a tunnel problem into a Nextcloud that appears to be gone.
- *
- * The local host comes from whatever address the panel itself was opened on,
- * so a phone reading this gets a link that works from the phone rather than a
- * localhost that only means anything on the server.
- */
-
-/**
- * The address to paste into a file manager.
- *
- * Nextcloud speaks WebDAV, which every desktop file manager can mount, and that
- * is the way to work with these files from this machine now that Nextcloud owns
- * them -- they are its to read and write, and the account is the way in.
- *
- * /remote.php/webdav/ rather than /remote.php/dav/files/<user>/ on purpose: the
- * short form serves whoever logs in, so the link is the same for everybody and
- * does not have to be rewritten per account. The scheme follows the protocol --
- * dav:// for http, davs:// for https -- because file managers pick their
- * transport from it and a davs:// against a plain http port simply fails.
- */
 /**
  * This machine's address on Tailscale, or null when it is not on a tailnet.
  * The MagicDNS name when that is on, since it is the same for every device on
  * the tailnet and survives the 100.x address changing; the address otherwise.
  */
 const tailscaleHost = () => hostSnapshot?.tailscale?.host ?? null;
-
-/**
- * Puts exactly `text` on the clipboard.
- *
- * The panel is mostly opened over plain http -- on the home network, or over
- * Tailscale -- and there the browser does not offer navigator.clipboard at
- * all, because it is not a secure context. The old copy command still works
- * there, through a text box that exists only for the moment of copying.
- *
- * Copying by selecting the text was how links went wrong: a selection can end
- * on the line break after it, and `.../webdav/%0A` is a folder no file
- * manager can open. So what gets copied is the string, never the page text.
- */
-async function copyText(text) {
-    const value = String(text ?? '').trim();
-    if (!value) return false;
-    if (window.isSecureContext && navigator.clipboard?.writeText) {
-        try {
-            await navigator.clipboard.writeText(value);
-            return true;
-        } catch {
-            /* fall through to the old way */
-        }
-    }
-    const box = document.createElement('textarea');
-    box.value = value;
-    box.setAttribute('readonly', '');
-    box.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;';
-    document.body.append(box);
-    box.select();
-    box.setSelectionRange(0, value.length);
-    let ok = false;
-    try {
-        ok = document.execCommand('copy');
-    } catch {
-        ok = false;
-    }
-    box.remove();
-    return ok;
-}
-
-/** A Copy button for one value. The value rides in the attribute, not the text. */
-const copyButton = (value) =>
-    `<button type="button" class="ghost copy-btn" data-copy="${escapeHtml(String(value).trim())}" title="Copy">Copy</button>`;
-
-document.addEventListener('click', async (event) => {
-    const button = event.target.closest('[data-copy]');
-    if (!button) return;
-    event.preventDefault();
-    const value = button.dataset.copy;
-    if (await copyText(value)) toast('Copied.');
-    else toast(`Could not copy. Here it is to copy by hand: ${value}`, 'bad');
-});
-
-/** An app's HTTPS address on Tailscale, once it has been turned on for it. */
-const tailscaleHttps = (key) => tsState?.serve?.find((a) => a.key === key && a.on && !a.broken)?.url ?? null;
-
-function webdavLinks(hostPort, publicUrl, key = 'nextcloud') {
-    const rows = [];
-    const row = (url, label) =>
-        `<div class="media-row"><code>${escapeHtml(url)}</code>` +
-        `<span class="muted">${escapeHtml(label)}</span>${copyButton(url)}</div>`;
-
-    if (publicUrl) {
-        const u = new URL(publicUrl);
-        rows.push(row(`${u.protocol === 'https:' ? 'davs' : 'dav'}://${u.host}/remote.php/webdav/`, 'from anywhere'));
-    }
-    const local = localHost();
-    if (hostPort && local) rows.push(row(`dav://${local}:${hostPort}/remote.php/webdav/`, 'on this network'));
-    // Plain dav, not davs: there is no certificate on that port, and the
-    // tailnet already encrypts everything between its devices.
-    // HTTPS once it is on for Nextcloud, and then davs: the certificate is a
-    // real one, and some file managers will not save a password over dav.
-    const tsHttps = tailscaleHttps(key);
-    const ts = tailscaleHost();
-    if (tsHttps) rows.push(row(`davs://${new URL(tsHttps).host}/remote.php/webdav/`, 'over Tailscale'));
-    else if (hostPort && ts) rows.push(row(`dav://${ts}:${hostPort}/remote.php/webdav/`, 'over Tailscale'));
-    return rows.join('');
-}
-
-function appLinks(hostPort, publicUrl, key = null) {
-    const a = (url, label) =>
-        `<a href="${escapeHtml(url)}" target="_blank" rel="noreferrer noopener">${escapeHtml(url)} ↗</a>` +
-        `<span class="muted"> ${escapeHtml(label)}</span>${copyButton(url)}`;
-
-    const rows = [];
-    if (publicUrl) rows.push(a(publicUrl, 'from anywhere'));
-    const local = localHost();
-    if (hostPort && local) rows.push(a(`http://${local}:${hostPort}`, 'on this network'));
-    // Any device signed in to the same tailnet, from anywhere, with no tunnel
-    // or domain involved. http is right here: Tailscale encrypts the traffic.
-    const tsHttps = key ? tailscaleHttps(key) : null;
-    const ts = tailscaleHost();
-    if (tsHttps) rows.push(a(tsHttps, 'over Tailscale'));
-    else if (hostPort && ts) rows.push(a(`http://${ts}:${hostPort}`, 'over Tailscale'));
-    return rows.map((r) => `<div class="app-link">${r}</div>`).join('');
-}
 
 /**
  * Which name the "on this network" link should use.
@@ -1623,8 +1417,8 @@ function appLinks(hostPort, publicUrl, key = null) {
  * It is wrong in one case, and it is a case that happens daily -- sitting at
  * home and opening the panel by its public name, which hairpin NAT allows and
  * habit encourages. The hostname is then the public name, and building a
- * "local" link out of it produced a link to the public name labelled as if it
- * were the LAN, which is what this is fixing.
+ * "local" address out of it produced the public name labelled as if it were
+ * the LAN, which is what this is fixing.
  */
 function localHost() {
     const here = location.hostname;
@@ -1703,73 +1497,21 @@ function appStatusNote(state, { absent, stopped }) {
 }
 
 /*
- * The "Open it" block of an app's page: its addresses when it is up and
- * reachable, and otherwise a sentence saying why not.
- *
- * Its own function because it depends on two things that arrive on their own
- * schedule. The "on this network" address comes from the status poll
- * (hostSnapshot) and the Tailscale ones from loadTailscale (tsState); both
- * used to be read only when loadApps happened to run, and on a fresh page
- * loadApps usually wins that race -- so a running Nextcloud showed no local
- * link and plain-http Tailscale ones until something else reloaded the apps,
- * which on a quiet afternoon could be never. refreshAppLinks redraws just these
- * blocks when either of them changes.
+ * The join addresses depend on two things that arrive on their own schedule:
+ * the "on this network" address and the Tailscale one, both from the status
+ * poll (hostSnapshot). refreshAppLinks redraws them when either changes.
  */
-const APP_LINK_COPY = {
-    nextcloud: 'Not installed yet. Installing builds it and leaves it switched off.',
-    jellyfin: 'Not installed yet. Installing downloads the image and leaves it switched off.',
-    mealplan: 'Not installed yet. Installing builds it and leaves it switched off.',
-};
-
-function renderAppLink(name, state) {
-    const link = $(`${name}-link`);
-    if (!link || !(name in APP_LINK_COPY) || !state) return;
-    const cfg = appsState?.config?.[name] ?? {};
-    const running = state.container?.running;
-    const web = Boolean(cfg.publish?.web);
-    link.hidden = false;
-    // Hidden by default each pass, so the branches below only have to say
-    // when it should appear rather than every branch remembering to hide it.
-    if (name === 'nextcloud') $('nextcloud-webdav-card').hidden = true;
-
-    if (running && (web || state.publicUrl)) {
-        link.className = 'verdict ok';
-        link.innerHTML = appLinks(web ? cfg.hostPort : null, state.publicUrl, name);
-
-        if (name === 'nextcloud') {
-            // Only offered when it is actually reachable, which is the same
-            // condition as the links above -- an address nobody can connect
-            // to is worse than no address.
-            const dav = webdavLinks(web ? cfg.hostPort : null, state.publicUrl);
-            $('nextcloud-webdav-card').hidden = !dav;
-            $('nextcloud-webdav').innerHTML = dav;
-        }
-    } else if (running) {
-        link.className = 'verdict';
-        link.textContent =
-            'Running, but not published on the host and not on a domain. Tick "Publish on the host" under Settings, or give it an address under Tunnel & domains.';
-    } else {
-        const note = appStatusNote(state, {
-            absent: APP_LINK_COPY[name],
-            stopped: 'Not running. Its switch in the sidebar starts it.',
-        });
-        link.className = note.bad ? 'verdict bad' : 'verdict';
-        link.textContent = note.text;
-    }
-}
-
-/** What the app links were last drawn from, so they are redrawn only on a change. */
+/** What the join addresses were last drawn from, so they are redrawn only on a change. */
 let appLinkInputs = null;
 
 const appLinkSignature = () =>
     JSON.stringify([
         hostSnapshot?.lanAddress ?? null,
         hostSnapshot?.tailscale?.host ?? null,
-        (tsState?.serve ?? []).map((a) => [a.key, a.on, a.broken, a.url]),
     ]);
 
 /**
- * Redraws the address blocks -- and nothing else -- when the addresses they
+ * Redraws the join addresses -- and nothing else -- when the addresses they
  * are built from have changed since they were last drawn. Cheap enough to call
  * on every status poll: almost always the signature matches and it returns.
  */
@@ -1778,7 +1520,6 @@ function refreshAppLinks() {
     const signature = appLinkSignature();
     if (signature === appLinkInputs) return;
     appLinkInputs = signature;
-    for (const name of Object.keys(APP_LINK_COPY)) renderAppLink(name, appsState.apps?.[name]);
     renderMinecraftJoin();
 }
 
@@ -1798,72 +1539,6 @@ function renderAppState(name, state) {
         notice.hidden = true;
     }
 
-    if (name === 'nextcloud') {
-        renderAppLink(name, state);
-
-        // What is running, and when the image behind it was built. The version
-        // is only knowable while it is up, and the build date is only useful
-        // once there is one, so this says whichever parts are actually true.
-        const build = $('nextcloud-build');
-        const parts = [];
-        if (state.version) parts.push(`Running Nextcloud ${state.version}`);
-        if (state.build?.builtAt) {
-            parts.push(`${parts.length ? 'i' : 'I'}mage built ${new Date(state.build.builtAt).toLocaleString()}`);
-        }
-        build.textContent = parts.length ? `${parts.join(', ')}.` : 'Not built yet.';
-    }
-
-    if (name === 'jellyfin') {
-        renderAppLink(name, state);
-
-        // No media folders is not an error, but it is the reason an otherwise
-        // working Jellyfin shows an empty library, so it is said out loud.
-        const notice = $('jellyfin-notice');
-        const cfg = appsState.config.jellyfin ?? {};
-        if (!state.blockers?.length && !(cfg.mediaPaths ?? []).length) {
-            notice.hidden = false;
-            notice.className = 'verdict';
-            notice.textContent =
-                'No media folders yet, so Jellyfin has nothing to show. Add them under Settings and it will find them.';
-        }
-
-        const build = $('jellyfin-build');
-        build.textContent = state.build?.builtAt
-            ? `Image downloaded ${new Date(state.build.builtAt).toLocaleString()}.`
-            : 'Not installed yet.';
-
-        // Said before the checkbox is ticked rather than after: a machine with
-        // no render device cannot do this, and finding that out from a
-        // container that will not start is a bad way to learn it.
-        const gpu = $('jellyfin-hwaccel-note');
-        const box = $('jellyfin-hwaccel');
-        if (state.gpuAvailable === false) {
-            gpu.hidden = false;
-            gpu.className = 'verdict';
-            gpu.textContent =
-                'No /dev/dri on this machine, so there is no GPU to hand over. Jellyfin will transcode on the processor, which works and is only slower.';
-            box.disabled = true;
-            box.checked = false;
-        } else if (state.gpuAvailable === true) {
-            gpu.hidden = false;
-            gpu.className = 'verdict ok';
-            gpu.textContent = 'This machine has a render device, so hardware transcoding is available.';
-            box.disabled = false;
-        } else {
-            gpu.hidden = true;
-            box.disabled = false;
-        }
-    }
-
-    if (name === 'mealplan') {
-        renderAppLink(name, state);
-
-        const build = $('mealplan-build');
-        build.textContent = state.build?.builtAt
-            ? `Built ${new Date(state.build.builtAt).toLocaleString()}.`
-            : 'Not built yet.';
-    }
-
     if (name === 'minecraft') {
         const link = $('minecraft-link');
         link.hidden = false;
@@ -1877,7 +1552,7 @@ function renderAppState(name, state) {
                 health === 'starting'
                     ? 'Starting. The first time, it downloads the game and builds the world, which takes a few minutes. Players can join once this says ready.'
                     : health === 'unhealthy'
-                      ? 'Running, but not answering players. The Log tab shows what it last said.'
+                      ? 'Running, but not answering players. The Log page shows what it last said.'
                       : 'Running and ready. Players can join with these addresses.';
         } else {
             const note = appStatusNote(state, {
@@ -1895,211 +1570,10 @@ function renderAppState(name, state) {
     }
 }
 
-// --- jellyfin media folders ---
-
-/**
- * The media folder list, held here rather than read back out of the DOM.
- *
- * Each row is a path and a button that removes it, so the list is the state and
- * the rows are a picture of it. Rebuilding the rows from this on every change
- * is what stops the two from disagreeing.
- */
-let mediaPaths = [];
-
-function renderMediaPaths() {
-    const list = $('jellyfin-media-list');
-    if (!list) return;
-
-    if (!mediaPaths.length) {
-        list.innerHTML = '<p class="muted">No folders yet.</p>';
-        return;
-    }
-    list.innerHTML = mediaPaths
-        .map(
-            (path, i) => `<div class="media-row">
-                <code>${escapeHtml(path)}</code>
-                <button type="button" class="ghost mini" data-media-remove="${i}" title="Remove this folder">Remove</button>
-            </div>`,
-        )
-        .join('');
-}
-
-function addMediaPath() {
-    const box = $('jellyfin-media-new');
-    // Trailing slashes are stripped so /srv/Films and /srv/Films/ cannot both
-    // be added as though they were two different folders.
-    const path = box.value.trim().replace(/\/+$/, '');
-    if (!path) return;
-    if (!path.startsWith('/')) return toast('Give the full path, starting with a /.', 'bad');
-    if (mediaPaths.includes(path)) return toast('That folder is already on the list.', 'bad');
-
-    mediaPaths.push(path);
-    box.value = '';
-    renderMediaPaths();
-    setFormDirty('jellyfin', true);
-    // Nothing is saved until Apply, so say so rather than let the row imply it.
-    toast('Added. Press Apply settings to mount it.');
-}
-
-/*
- * The same list again for Nextcloud's shared folders. Deliberately a copy
- * rather than a shared widget: the two differ in what they mean -- Jellyfin's
- * are read-only libraries, these are folders you can work in -- and one
- * parameterised renderer covering both would hide that behind a flag.
- */
-let sharedPaths = [];
-
-function renderSharedPaths() {
-    const list = $('nextcloud-shared-list');
-    if (!list) return;
-    if (!sharedPaths.length) {
-        list.innerHTML = '<p class="muted">No folders shared yet.</p>';
-        return;
-    }
-    list.innerHTML = sharedPaths
-        .map(
-            (path, i) => `<div class="media-row">
-                <code>${escapeHtml(path)}</code>
-                <button type="button" class="ghost mini" data-shared-remove="${i}" title="Stop sharing this folder">Remove</button>
-            </div>`,
-        )
-        .join('');
-}
-
-function addSharedPath() {
-    const box = $('nextcloud-shared-new');
-    const path = box.value.trim().replace(/\/+$/, '');
-    if (!path) return;
-    if (!path.startsWith('/')) return toast('Give the full path, starting with a /.', 'bad');
-    if (sharedPaths.includes(path)) return toast('That folder is already shared.', 'bad');
-
-    sharedPaths.push(path);
-    box.value = '';
-    renderSharedPaths();
-    setFormDirty('nextcloud', true);
-    toast('Added. Press Apply settings to share it.');
-}
-
-$('nextcloud-shared-add').addEventListener('click', addSharedPath);
-$('nextcloud-shared-new').addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
-        event.preventDefault();
-        addSharedPath();
-    }
-});
-$('nextcloud-shared-list').addEventListener('click', (event) => {
-    const button = event.target.closest?.('[data-shared-remove]');
-    if (!button) return;
-    sharedPaths.splice(Number(button.dataset.sharedRemove), 1);
-    renderSharedPaths();
-    setFormDirty('nextcloud', true);
-});
-
-$('jellyfin-media-add').addEventListener('click', addMediaPath);
-$('jellyfin-media-new').addEventListener('keydown', (event) => {
-    // Enter in a lone text box would submit nothing and look like it did.
-    if (event.key === 'Enter') {
-        event.preventDefault();
-        addMediaPath();
-    }
-});
-
-$('jellyfin-media-list').addEventListener('click', (event) => {
-    const button = event.target.closest?.('[data-media-remove]');
-    if (!button) return;
-    mediaPaths.splice(Number(button.dataset.mediaRemove), 1);
-    renderMediaPaths();
-    setFormDirty('jellyfin', true);
-});
-
 function collectAppConfig(name) {
     if (name === 'minecraft') return collectMinecraftSettings();
-    if (name === 'mealplan') {
-        return {
-            enabled: Boolean(appsState?.config?.mealplan?.enabled),
-            publish: { web: $('mealplan-pub-web').checked },
-            hostPort: Number($('mealplan-port').value),
-        };
-    }
-    if (name === 'jellyfin') {
-        return {
-            enabled: Boolean(appsState?.config?.jellyfin?.enabled),
-            publish: { web: $('jellyfin-pub-web').checked },
-            hostPort: Number($('jellyfin-port').value),
-            mediaPaths: [...mediaPaths],
-            hardwareAcceleration: $('jellyfin-hwaccel').checked,
-        };
-    }
-    if (name !== 'nextcloud') return {};
-    return {
-        enabled: Boolean(appsState?.config?.nextcloud?.enabled),
-        // The image is built from the local Dockerfile, so there is no branch to
-        // pick. Sent unchanged so a save cannot drop it.
-        ref: appsState?.config?.nextcloud?.ref ?? 'main',
-        publish: { web: $('nextcloud-pub-web').checked },
-        hostPort: Number($('nextcloud-port').value),
-        adminUser: $('nextcloud-user').value.trim(),
-        trustedDomains: $('nextcloud-domains').value.trim(),
-        sharedPaths: [...sharedPaths],
-    };
+    return {};
 }
-
-// --- nextcloud admin password ---
-
-/**
- * The install-time password, shown because there is nowhere else to find it
- * short of reading the stack's .env by hand. Masked until asked for, so it is
- * not left sitting on screen.
- */
-async function loadNextcloudAdmin() {
-    try {
-        const r = await api('/api/apps/nextcloud/admin');
-        $('nextcloud-pass').value = r.password || '';
-        $('nextcloud-pass').placeholder = r.password ? '' : 'not set yet';
-    } catch {
-        /* the card is only useful once the stack has been installed */
-    }
-}
-
-$('nextcloud-pass-show').addEventListener('click', () => {
-    const box = $('nextcloud-pass');
-    const hidden = box.type === 'password';
-    box.type = hidden ? 'text' : 'password';
-    $('nextcloud-pass-show').textContent = hidden ? 'Hide' : 'Show';
-});
-
-$('nextcloud-pass-copy').addEventListener('click', async () => {
-    const value = $('nextcloud-pass').value;
-    if (!value) return toast('There is no password to copy yet.', 'bad');
-    if (await copyText(value)) {
-        toast('Password copied.');
-    } else {
-        // Neither way of copying worked. Selecting it is then the only way
-        // to get at it.
-        $('nextcloud-pass').type = 'text';
-        $('nextcloud-pass').select();
-        toast('Could not reach the clipboard, so it is selected instead.', 'bad');
-    }
-});
-
-$('nextcloud-pass-save').addEventListener('click', async () => {
-    const box = $('nextcloud-pass-new');
-    const password = box.value;
-    if (password.length < 10) return toast('Nextcloud needs at least 10 characters.', 'bad');
-
-    const button = $('nextcloud-pass-save');
-    button.disabled = true;
-    try {
-        await api('/api/apps/nextcloud/admin/password', { method: 'POST', body: { password } });
-        box.value = '';
-        toast('Password changed.');
-        loadNextcloudAdmin();
-    } catch (e) {
-        toast(e.message, 'bad');
-    } finally {
-        button.disabled = false;
-    }
-});
 
 for (const name of APP_KEYS) {
     // The switch is a power control: it takes effect on the spot. Everything
@@ -2108,7 +1582,7 @@ for (const name of APP_KEYS) {
      * Held from the click until the job the save started has finished, not
      * just until the PUT answers. The PUT only saves and queues the restart;
      * a second Apply pressed while that restart runs queued a second one
-     * behind it, which for Nextcloud is minutes of the same work twice.
+     * behind it, which is minutes of the same work twice.
      */
     $(`${name}-save`).addEventListener('click', async () => {
         const id = `${name}-save`;
@@ -2141,17 +1615,16 @@ for (const name of APP_KEYS) {
         /*
          * No confirmation here.
          *
-         * A rebuild is not destructive -- the data is in a volume, and a build
+         * An update is not destructive -- the data is in a volume, and a pull
          * that fails leaves the running container alone -- so a dialog in front
-         * of it only asks the question the button already asked. For the app
-         * updates it also came after a Check, which is where the decision was
-         * actually made. The peek in the corner is the acknowledgement instead,
+         * of it only asks the question the button already asked. It also came
+         * after a Check, which is where the decision was actually made. The peek in the corner is the acknowledgement instead,
          * and the queue page is where it can be watched or cancelled.
          */
         let result = null;
         try {
             result = await queueAction({
-                title: `Rebuilding ${label}`,
+                title: `Updating ${label}`,
                 request: (headers) => api(`/api/apps/${name}/update`, { method: 'POST', headers }),
             });
         } finally {
@@ -2171,59 +1644,13 @@ for (const name of APP_KEYS) {
     });
 }
 
-// --- meal plan: family password and branch list ---
-
-/** Whether a password is set, which is the thing worth knowing here -- the hash
- *  itself is never sent back out. */
-async function loadMealPlanPassword() {
-    const note = $('mealplan-pass-state');
-    try {
-        const { set } = await api('/api/apps/mealplan/password');
-        note.hidden = false;
-        note.className = set ? 'verdict ok' : 'verdict bad';
-        note.textContent = set
-            ? 'A family password is set.'
-            : 'No password is set, so anyone who can reach Family Hub can change the calendar and the week. Set one.';
-    } catch {
-        note.hidden = true;
-    }
-}
-
-$('mealplan-password-save').addEventListener('click', async () => {
-    const field = $('mealplan-password');
-    const err = $('mealplan-password-error');
-    const button = $('mealplan-password-save');
-    err.hidden = true;
-    button.disabled = true;
-    try {
-        const r = await api('/api/apps/mealplan/password', {
-            method: 'POST',
-            body: { password: field.value },
-        });
-        field.value = '';
-        toast(r.restarting ? 'Password set. Family Hub is restarting.' : 'Password set.');
-        loadMealPlanPassword();
-        // Publishing it was waiting on this, so the tunnel form should know now
-        // rather than on the next reload.
-        loadTunnel().catch(() => {});
-    } catch (e) {
-        err.textContent = e.message;
-        err.hidden = false;
-    } finally {
-        button.disabled = false;
-    }
-});
-
 /*
- * Check first, then update -- the same two steps as the panel's own, for every
- * app.
+ * Check first, then update -- the same two steps as the panel's own.
  *
  * The Update button starts disabled and only opens once a check has found
  * something, so pressing it is always a decision about a known change rather
- * than a rebuild on the off chance. Meal Plan is checked against its
- * repository; Nextcloud and Jellyfin against the Docker Hub tag they are made
- * from, which is the part that used to go unwatched -- Nextcloud's button
- * looked the same with a PHP security fix waiting upstream as without one.
+ * than a download on the off chance. The server is checked against the Docker
+ * Hub tag it is made from.
  */
 function setAppStatus(name, state, head, detail) {
     setUpdateStatus(state, head, detail, `${name}-check-status`);
@@ -2260,10 +1687,18 @@ function renderImageCheck(name, r) {
         ? changed.map((v) => `${v.label} ${v.running} → ${v.latest}`).join(' · ')
         : `${r.image} has been rebuilt upstream with the same version numbers, usually for security fixes underneath.`;
     const major = r.majorChanges?.length
-        ? `\n${r.majorChanges.join(' and ')} would move to a new major version. It upgrades its database on the first start and cannot be rolled back, so read the release notes first.`
+        ? `\n${r.majorChanges.join(' and ')} would move to a new major version, so read the release notes first.`
         : '';
     setAppStatus(name, 'update', major ? 'Major update available' : 'Update available', what + major);
     update.disabled = isHeld(update.id);
+}
+
+/** When the server's image was last checked from this page, for the check on arrival. */
+let imageCheckedAt = 0;
+
+function checkMinecraftImage() {
+    imageCheckedAt = Date.now();
+    if (serviceState.minecraft?.installed !== false && !$('minecraft-check').disabled) $('minecraft-check').click();
 }
 
 for (const name of APP_KEYS) {
@@ -2284,7 +1719,7 @@ for (const name of APP_KEYS) {
 }
 
 // Restart, and whatever else gets one of these later. The same container
-// actions as the sidebar switches, so they get the same overlay.
+// actions as the sidebar switch, so they get the same queue.
 for (const button of document.querySelectorAll('[data-app-action]')) {
     button.addEventListener('click', async () => {
         const [name, action] = button.dataset.appAction.split('/');
@@ -2299,7 +1734,7 @@ for (const button of document.querySelectorAll('[data-app-action]')) {
 // --------------------------------------------------------------- minecraft ---
 
 /*
- * Settings go through the same Apply as every other app. Players do not: each
+ * Settings go through Apply. Players do not: each
  * change to who can join is one small request answered on the spot, because
  * "let Sam in" is a thing done while Sam is standing there waiting.
  */
@@ -2498,7 +1933,7 @@ function renderMinecraftPlayers() {
 
     $('mc-ops-list').innerHTML = p.ops.length
         ? p.ops.map((player) => mcRow(player, '', [mcButton(player, 'deop', 'Remove')])).join('')
-        : '<p class="muted">No operators. Without one, nobody can use commands in the game, only in the Log tab here.</p>';
+        : '<p class="muted">No operators. Without one, nobody can use commands in the game, only on the Log page here.</p>';
 
     $('mc-bans-list').innerHTML =
         p.bans.length || p.ipBans.length
@@ -2507,7 +1942,7 @@ function renderMinecraftPlayers() {
                   // Address bans are made in the game with /ban-ip. Shown so
                   // they are not invisible, lifted from the console.
                   ...p.ipBans.map(
-                      (b) => `<div class="media-row"><div class="mc-player"><strong>${escapeHtml(b.ip)}</strong><span class="tag">address</span><span class="muted">${escapeHtml(b.reason || '')} · lift with pardon-ip in the Log tab</span></div></div>`,
+                      (b) => `<div class="media-row"><div class="mc-player"><strong>${escapeHtml(b.ip)}</strong><span class="tag">address</span><span class="muted">${escapeHtml(b.reason || '')} · lift with pardon-ip on the Log page</span></div></div>`,
                   ),
               ].join('')
             : '<p class="muted">Nobody is banned.</p>';
@@ -2570,7 +2005,8 @@ mcAddForm('mc-wl-name', 'mc-wl-platform', 'mc-wl-add', 'allow');
 mcAddForm('mc-ops-name', 'mc-ops-platform', 'mc-ops-add', 'op');
 mcAddForm('mc-ban-name', 'mc-ban-platform', 'mc-ban-add', 'ban', { reasonId: 'mc-ban-reason' });
 
-$('tab-minecraft').addEventListener('click', async (event) => {
+// Player buttons appear on both the Server and the Players pages.
+document.addEventListener('click', async (event) => {
     const button = event.target.closest?.('[data-mc-act]');
     if (!button) return;
     const { mcAct: action, mcName: name, mcUuid: uuid, mcPlatform: platform } = button.dataset;
@@ -2688,7 +2124,7 @@ async function loadMinecraftConsoles() {
         body.innerHTML = `<p class="verdict bad">Microsoft wants that account's age confirmed before it can play online. Sign in to
             <a href="https://www.xbox.com" target="_blank" rel="noreferrer noopener">xbox.com ↗</a> with it, finish the age check, then press Try again.</p>`;
     } else if (c.state === 'error') {
-        body.innerHTML = `<p class="verdict bad">The console bridge stopped with an error, so consoles cannot join right now. Java and Bedrock players are not affected. Try again restarts the server, and the Log tab has the full story.</p>
+        body.innerHTML = `<p class="verdict bad">The console bridge stopped with an error, so consoles cannot join right now. Java and Bedrock players are not affected. Try again restarts the server, and the Log page has the full story.</p>
             <p class="hint">${escapeHtml(c.error ?? '')}</p>`;
     } else {
         body.innerHTML = `
@@ -2820,7 +2256,6 @@ async function loadMinecraftWorlds() {
         : '<p class="muted">No worlds yet. The server makes its first one when it first starts, or add your own below.</p>';
 }
 
-document.querySelector('[data-subtab="minecraft-worlds"]').addEventListener('click', loadMinecraftWorlds);
 
 $('mc-worlds-list').addEventListener('click', async (event) => {
     const button = event.target.closest?.('[data-mc-world]');
@@ -3000,14 +2435,13 @@ for (const button of document.querySelectorAll('[data-mc-command]')) {
  * command and the log a docker call, which is nothing once and wasteful every
  * few seconds from a tab sitting in the background.
  */
-const mcVisible = () => !document.hidden && $('tab-minecraft').classList.contains('active');
+const pageOpen = (...names) => !document.hidden && names.some((n) => $(`tab-${n}`)?.classList.contains('active'));
 setInterval(() => {
-    if (mcVisible()) loadMinecraftPlayers();
+    if (pageOpen('server', 'players')) loadMinecraftPlayers();
 }, 8000);
 setInterval(() => {
-    if (mcVisible() && activeSubtab('minecraft') === 'minecraft-log') loadMinecraftLog();
+    if (pageOpen('log')) loadMinecraftLog();
 }, 3000);
-document.querySelector('[data-subtab="minecraft-log"]').addEventListener('click', loadMinecraftLog);
 
 // -------------------------------------------------------------- lifecycle ---
 
@@ -3020,19 +2454,13 @@ document.querySelector('[data-subtab="minecraft-log"]').addEventListener('click'
  * there is something to switch: from then on it starts and stops, and nothing
  * it does removes anything.
  *
- * Removing is its own tab, per service, and says what it will delete.
+ * Removing is its own tab, under Panel settings, and says what it will delete.
  */
 let serviceState = {};
 
-/* What "and its data" actually means for each service, in plain words, for the
-   confirmation dialog. Jellyfin's media folders are bind-mounted read-only from
-   elsewhere on the disk, so uninstalling it cannot touch the films themselves --
-   only what Jellyfin built from them. Worth saying, since that is the thing
-   somebody would be afraid of losing here. */
+/* What "and its data" actually means, in plain words, for the confirmation
+   dialog. */
 const UNINSTALL_COPY = {
-    nextcloud: 'every file, photo and calendar stored in it',
-    jellyfin: 'its library, artwork and watch history. Your media folders are mounted read-only and are left alone',
-    mealplan: 'the family, its calendar and chores, the meal library and every week that has been planned',
     minecraft: 'the world and everything built in it, and the allow list, operators and bans',
 };
 const uninstallCopy = (key) => UNINSTALL_COPY[key] ?? 'its data';
@@ -3093,11 +2521,11 @@ function renderServiceRow(key, state) {
  * covered, it reads as what it is: a preview of what installing gets you.
  */
 function renderInstallGate(key, state) {
-    // A service's switch key and its tab name are allowed to differ, so the
-    // unit's own `tab` wins where it has one.
-    const section = document.getElementById(`tab-${state?.tab ?? key}`);
-    if (!section) return;
+    // Every page that belongs to the service says so with data-unit.
+    for (const section of document.querySelectorAll(`.tab[data-unit="${key}"]`)) renderGateOn(section, key, state);
+}
 
+function renderGateOn(section, key, state) {
     const installed = Boolean(state?.installed);
     section.classList.toggle('not-installed', !installed);
 
@@ -3125,7 +2553,7 @@ function renderInstallGate(key, state) {
         <p class="muted">${
             state?.runnable === false
                 ? 'Installing sets it up. There is nothing to keep running afterwards, so it gets no switch. Everything behind this is what it will look like.'
-                : 'Installing builds its image and creates its container. It stays switched off afterwards -- the switch in the sidebar is what starts it. Everything behind this is what it will look like.'
+                : 'Installing downloads its image and creates its container. It stays switched off afterwards -- the switch in the sidebar is what starts it. Everything behind this is what it will look like.'
         }</p>
         <button class="primary big" data-install="${escapeHtml(key)}">Install ${label}</button>
       </div>`;
@@ -3153,16 +2581,16 @@ function renderUninstallCards() {
         card.innerHTML = `
       <h3>Uninstall ${escapeHtml(state?.label ?? key)}</h3>
       <p class="muted">
-        Removes the containers, the images built for it, and by default its data.
+        Removes the container, and by default its data.
         Everything else in the panel leaves all of that alone: stopping a service
         keeps it, and this is the only place that does not.
       </p>
       <div class="notice">
         <p><strong>What goes:</strong> ${escapeHtml(uninstallCopy(key))}.</p>
-        <p class="muted">Installing it again afterwards starts from nothing, and rebuilds.</p>
+        <p class="muted">Installing it again afterwards starts from nothing.</p>
       </div>
       <label class="check">
-        <input type="checkbox" data-keepdata="${escapeHtml(key)}"> Keep the data, remove only the containers and images
+        <input type="checkbox" data-keepdata="${escapeHtml(key)}"> Keep the data, remove only the container
       </label>
       <div class="row">
         <button class="ghost danger" data-douninstall="${escapeHtml(key)}" ${installed ? '' : 'disabled'}>
@@ -3184,7 +2612,7 @@ document.addEventListener('click', async (event) => {
         note:
             serviceState[key]?.runnable === false
                 ? 'Setting it up. Leave this open until it says it is done.'
-                : 'The first install builds an image from source, which can take a long time. It does not start the service -- that is the switch. Leave this open.',
+                : 'The first install downloads the server image, which can take a while. It does not start the server -- that is the switch. Leave this open.',
         request: () => api(`/api/services/${key}/install`, { method: 'POST' }),
     });
 });
@@ -3225,698 +2653,6 @@ document.addEventListener('click', async (event) => {
             }),
     });
 });
-
-// ----------------------------------------------------------------- tunnel ---
-
-/*
- * Tunnel & domains: connect a Cloudflare account once, then give any app a
- * name on your domain. Everything that talks to Cloudflare is a queued job --
- * it waits on Cloudflare and on a container -- so it shows in the corner and
- * the page stays usable.
- */
-let tunnelState = null;
-
-// What the name box suggests for each service, so the obvious choice is one
-// keystroke away rather than a decision.
-const SUGGESTED_NAME = { nextcloud: 'cloud', jellyfin: 'media', mealplan: 'meals', panel: 'panel', custom: 'home' };
-
-async function loadTunnel() {
-    try {
-        tunnelState = await api('/api/tunnel');
-    } catch {
-        return;
-    }
-    renderTunnel();
-}
-
-function renderTunnel() {
-    const t = tunnelState;
-    if (!t) return;
-    $('tunnel-setup').hidden = t.connected;
-    $('tunnel-live').hidden = !t.connected;
-    if (!t.connected) return;
-
-    // Health, as Cloudflare sees it -- the connector running here is necessary
-    // but not sufficient, and a token that has been revoked shows up here first.
-    const cfStatus = t.cloudflare?.status ?? 'unknown';
-    const tag = $('tunnel-state');
-    const words = { healthy: 'connected', degraded: 'degraded', down: 'down', inactive: 'not connected' };
-    tag.textContent = words[cfStatus] ?? cfStatus;
-    tag.className = `tag ${cfStatus === 'healthy' ? 'ok' : cfStatus === 'degraded' ? 'warn' : 'bad'}`;
-
-    const note = $('tunnel-note');
-    let msg = null;
-    if (!t.container?.running) {
-        msg = 'The connector is not running on this machine, so nothing published here can be reached. Restarting the panel, or connecting again, starts it.';
-    } else if (t.cloudflare?.error) {
-        msg = `Could not ask Cloudflare how the tunnel is doing: ${t.cloudflare.error}`;
-    } else if (cfStatus !== 'healthy') {
-        msg = 'The connector is running, but Cloudflare does not see it yet. Right after connecting that is normal for a minute; if it stays like this, the connector\'s log under All logs will say why.';
-    }
-    note.hidden = !msg;
-    note.className = 'verdict bad';
-    note.textContent = msg ?? '';
-
-    $('tunnel-account').textContent = t.accountName ?? '–';
-    $('tunnel-name').textContent = t.tunnelName ?? '–';
-    $('tunnel-zones').textContent = t.zones.map((z) => z.name).join(', ') || '–';
-
-    // Published names.
-    const list = $('tunnel-routes');
-    if (!t.routes.length) {
-        list.innerHTML = '<p class="muted">Nothing yet. Pick something below and give it a name.</p>';
-    } else {
-        list.innerHTML = t.routes
-            .map(
-                (r) => `<div class="route-row">
-                    <div class="route-main">
-                        <a href="${escapeHtml(r.url)}" target="_blank" rel="noreferrer noopener">${escapeHtml(r.hostname)} ↗</a>
-                        <span class="muted">${escapeHtml(r.label)}${r.service === 'custom' ? ` · ${escapeHtml(r.origin)}` : ''}</span>
-                        ${r.appOff ? '<span class="muted route-warn">switched off, so this shows an error until it is started</span>' : ''}
-                    </div>
-                    <button type="button" class="ghost danger" data-unpublish="${escapeHtml(r.hostname)}">Take offline</button>
-                </div>`,
-            )
-            .join('');
-    }
-
-    // The publish form. Options are rebuilt but the choices kept, because this
-    // re-renders after every job and must not throw away half-typed input.
-    const svc = $('pub-service');
-    const keepSvc = svc.value;
-    // A blocked service stays in the list rather than being disabled: a greyed
-    // option gives no reason, and picking it is how the reason gets shown.
-    svc.innerHTML = t.services
-        .map((x) => `<option value="${escapeHtml(x.key)}">${escapeHtml(x.label)}${x.blocked ? ' (needs a password first)' : ''}</option>`)
-        .join('');
-    if (keepSvc && t.services.some((x) => x.key === keepSvc)) svc.value = keepSvc;
-
-    const zone = $('pub-zone');
-    const keepZone = zone.value;
-    zone.innerHTML = t.zones.map((z) => `<option value="${escapeHtml(z.id)}">${escapeHtml(z.name)}</option>`).join('');
-    if (keepZone && t.zones.some((z) => z.id === keepZone)) zone.value = keepZone;
-
-    renderPublishForm();
-}
-
-function renderPublishForm() {
-    const t = tunnelState;
-    if (!t?.connected) return;
-    const service = t.services.find((x) => x.key === $('pub-service').value) ?? t.services[0];
-    $('pub-detail').textContent = [service.detail, service.note].filter(Boolean).join(' ');
-    $('pub-origin-row').hidden = service.key !== 'custom';
-    $('pub-sub').placeholder = SUGGESTED_NAME[service.key] ?? 'name';
-
-    const warn = $('pub-warning');
-    // Something that cannot be published says why where the warning goes, and
-    // the button stays off: the server refuses it anyway, and a button that
-    // only ever produces an error is worse than one that is plainly not on.
-    if (service.blocked) {
-        warn.hidden = false;
-        warn.className = 'verdict bad';
-        warn.textContent = service.blocked;
-    } else {
-        warn.className = 'verdict warn';
-        warn.hidden = !service.warning;
-        warn.textContent = service.warning ?? '';
-    }
-    $('pub-go').disabled = Boolean(service.blocked);
-
-    const zoneName = t.zones.find((z) => z.id === $('pub-zone').value)?.name ?? '';
-    const sub = $('pub-sub').value.trim().toLowerCase();
-    $('pub-preview').textContent = zoneName
-        ? `It will be at https://${sub ? `${sub}.` : ''}${zoneName}${sub ? '' : ' (the domain itself, since the name is empty)'}`
-        : '';
-}
-
-for (const id of ['pub-service', 'pub-zone']) $(id).addEventListener('change', renderPublishForm);
-$('pub-sub').addEventListener('input', renderPublishForm);
-
-$('tunnel-connect').addEventListener('click', async () => {
-    const button = $('tunnel-connect');
-    const err = $('tunnel-connect-error');
-    const token = $('tunnel-token').value.trim();
-    err.hidden = true;
-    if (!token) {
-        err.textContent = 'Paste the API token from Cloudflare first.';
-        err.hidden = false;
-        return;
-    }
-    button.disabled = true;
-    const result = await queueAction({
-        title: 'Connecting to Cloudflare',
-        request: (headers) => api('/api/tunnel/connect', { method: 'POST', body: { token }, headers }),
-    });
-    button.disabled = false;
-    if (result.ok) {
-        // Not left sitting in the field once it has been stored.
-        $('tunnel-token').value = '';
-    } else {
-        err.textContent = result.error || 'Connecting did not finish. The Update Queue has its log.';
-        err.hidden = false;
-    }
-    loadTunnel();
-});
-
-$('pub-go').addEventListener('click', async () => {
-    const button = $('pub-go');
-    const err = $('pub-error');
-    err.hidden = true;
-    const body = {
-        service: $('pub-service').value,
-        subdomain: $('pub-sub').value.trim(),
-        zoneId: $('pub-zone').value,
-        origin: $('pub-origin').value.trim(),
-    };
-    const label = tunnelState?.services.find((x) => x.key === body.service)?.label ?? body.service;
-    button.disabled = true;
-    const result = await queueAction({
-        title: `Publishing ${label}`,
-        request: (headers) => api('/api/tunnel/routes', { method: 'POST', body, headers }),
-    });
-    button.disabled = false;
-    if (result.ok) {
-        $('pub-sub').value = '';
-        $('pub-origin').value = '';
-    } else {
-        // Shown beside the form as well as in the corner: a name that is taken
-        // or mistyped is fixed here, not in the queue.
-        err.textContent = result.error || 'Publishing did not finish. The Update Queue has its log.';
-        err.hidden = false;
-    }
-    loadTunnel();
-    loadApps();
-});
-
-$('tunnel-routes').addEventListener('click', async (event) => {
-    const hostname = event.target.closest('[data-unpublish]')?.dataset.unpublish;
-    if (!hostname) return;
-    const route = tunnelState?.routes.find((r) => r.hostname === hostname);
-    const sure = await askConfirm({
-        title: `Take ${hostname} offline?`,
-        body: `${route?.label ?? 'It'} stops answering on that name and its DNS record is removed. Nothing in the app itself changes, and you can publish it again any time.`,
-        confirmLabel: 'Take offline',
-        danger: true,
-    });
-    if (!sure) return;
-    await queueAction({
-        title: `Taking ${hostname} offline`,
-        request: (headers) => api(`/api/tunnel/routes/${encodeURIComponent(hostname)}`, { method: 'DELETE', headers }),
-    });
-    loadTunnel();
-    loadApps();
-});
-
-$('tunnel-disconnect').addEventListener('click', async () => {
-    const n = tunnelState?.routes.length ?? 0;
-    const sure = await askConfirm({
-        title: 'Disconnect from Cloudflare?',
-        body: `${n ? `${n} published name${n === 1 ? '' : 's'} go${n === 1 ? 'es' : ''} offline and ${n === 1 ? 'its DNS record is' : 'their DNS records are'} removed. ` : ''}The connector stops and the token is forgotten. Your apps keep running and are still reachable on your home network.`,
-        confirmLabel: 'Disconnect',
-        danger: true,
-    });
-    if (!sure) return;
-    await queueAction({
-        title: 'Disconnecting from Cloudflare',
-        request: (headers) => api('/api/tunnel/disconnect', { method: 'POST', headers }),
-    });
-    loadTunnel();
-    loadApps();
-});
-
-// -------------------------------------------------------------- tailscale ---
-
-/*
- * Tailscale: this machine's status, HTTPS addresses for the apps, the devices
- * on the tailnet, and how to put Tailscale on the next one. Read only from
- * the daemon on this machine; the admin console is linked for the rest.
- */
-let tsState = null;
-
-const TS_OS_NAMES = { linux: 'Linux', windows: 'Windows', macOS: 'macOS', iOS: 'iOS', android: 'Android', tvOS: 'tvOS' };
-
-async function loadTailscale({ fresh = false } = {}) {
-    try {
-        tsState = await api(`/api/tailscale${fresh ? '?fresh=1' : ''}`);
-    } catch {
-        return;
-    }
-    renderTailscale();
-}
-
-function relativeTime(iso) {
-    const s = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
-    if (s < 90) return 'just now';
-    const m = Math.round(s / 60);
-    if (m < 90) return `${m} minutes ago`;
-    const h = Math.round(m / 60);
-    if (h < 36) return `${h} hours ago`;
-    const d = Math.round(h / 24);
-    return d < 60 ? `${d} days ago` : new Date(iso).toLocaleDateString();
-}
-
-const tsCopy = copyButton;
-
-const tsButton = (act, label, cls) => `<button type="button" class="${cls}" data-ts-act="${act}">${label}</button>`;
-
-// What each one asks first. Installing and turning on ask nothing: they
-// only add.
-const TS_CONFIRM = {
-    off: {
-        title: 'Turn Tailscale off?',
-        body: 'Your other devices can no longer reach this machine or its apps over Tailscale, the HTTPS addresses included, until it is turned on again here. It stays signed in, and stays off after a restart.',
-        confirmLabel: 'Turn off',
-    },
-    signout: {
-        title: 'Sign this machine out of Tailscale?',
-        body: 'It leaves your tailnet: nothing reaches it over Tailscale, and the HTTPS addresses stop working. Coming back means signing in again with a link. It stays listed in the admin console until it is removed there.',
-        confirmLabel: 'Sign out',
-        danger: true,
-    },
-    uninstall: {
-        title: 'Uninstall Tailscale from this machine?',
-        body: 'This signs the machine out of your tailnet, then removes from this machine: the Tailscale program and its background service, the package source its installer added, and its settings and sign-in (the folder /var/lib/tailscale). The apps\' Tailscale addresses, HTTPS ones included, stop working. Nothing else is touched: not your tailnet, not your other devices, and not the Mullvad exit node. This machine stays listed in the admin console until you remove it there. It can be installed again from this page.',
-        confirmLabel: 'Uninstall',
-        danger: true,
-        requireText: 'tailscale',
-    },
-};
-
-async function tailscaleAction(act) {
-    const ask = TS_CONFIRM[act];
-    if (ask && !(await askConfirm(ask))) return;
-    const button = document.querySelector(`[data-ts-act="${act}"]`);
-    if (button) button.disabled = true;
-    await queueAction({
-        title: { install: 'Installing Tailscale', on: 'Turning Tailscale on', signin: 'Signing in to Tailscale', off: 'Turning Tailscale off', signout: 'Signing out of Tailscale', uninstall: 'Uninstalling Tailscale' }[act],
-        request: (headers) => api(`/api/tailscale/${act}`, { method: 'POST', body: act === 'uninstall' ? { confirm: 'tailscale' } : {}, headers }),
-    });
-    if (button) button.disabled = false;
-    await loadTailscale({ fresh: true });
-    refreshStatus();
-}
-
-$('tab-tailscale').addEventListener('click', (event) => {
-    const button = event.target.closest('[data-ts-act]');
-    if (button) tailscaleAction(button.dataset.tsAct);
-});
-
-function renderTailscale() {
-    const t = tsState;
-    if (!t) return;
-
-    setNavHealth('tailscale', !t.installed ? 'absent' : !t.running ? 'warn' : t.health?.length ? 'warn' : 'ok');
-
-    // This machine: one of three starting points.
-    $('ts-setup').hidden = t.running;
-    $('ts-live').hidden = !t.running;
-    if (!t.running) {
-        const tag = $('ts-setup-state');
-        const body = $('ts-setup-body');
-        if (t.error) {
-            tag.textContent = 'unknown';
-            tag.className = 'tag warn';
-            body.innerHTML = `<p class="muted">${escapeHtml(t.error)}</p>`;
-        } else if (!t.installed) {
-            tag.textContent = 'not installed';
-            tag.className = 'tag off';
-            body.innerHTML = `<p class="muted">Tailscale is optional. With it, your own devices reach this machine and its apps from anywhere, with nothing opened on your router. Without it, everything else here works the same.</p>
-                <p class="muted">Install puts it on this machine with Tailscale's official installer, then gives you a link to sign in with.</p>
-                <div class="row">${tsButton('install', 'Install Tailscale', 'primary')}</div>`;
-        } else if (t.state === 'NeedsLogin' || t.authURL) {
-            tag.textContent = 'signed out';
-            tag.className = 'tag warn';
-            body.innerHTML = (t.authURL
-                ? `<p class="muted">Tailscale is waiting for somebody to sign in. Open this link and sign in, then select <strong>Check again</strong>:</p>
-                   <p><a href="${escapeHtml(t.authURL)}" target="_blank" rel="noreferrer noopener">${escapeHtml(t.authURL)} ↗</a></p>`
-                : `<p class="muted">Tailscale is installed but not signed in, so this machine is not on a tailnet.</p>`) +
-                `<div class="row">${t.authURL ? '' : tsButton('signin', 'Sign in', 'primary')}${tsButton('uninstall', 'Uninstall Tailscale', 'ghost danger')}</div>`;
-        } else {
-            tag.textContent = 'off';
-            tag.className = 'tag off';
-            body.innerHTML = `<p class="muted">Tailscale is switched off on this machine${t.account ? `, still signed in as ${escapeHtml(t.account)}` : ''}. Nothing reaches it over Tailscale until it is turned on, and it stays off after a restart.</p>
-                <div class="row">${tsButton('on', 'Turn on', 'primary')}${tsButton('signout', 'Sign out', 'ghost')}${tsButton('uninstall', 'Uninstall Tailscale', 'ghost danger')}</div>`;
-        }
-    } else {
-        const tag = $('ts-state');
-        tag.textContent = t.health?.length ? 'connected, with warnings' : 'connected';
-        tag.className = `tag ${t.health?.length ? 'warn' : 'ok'}`;
-        $('ts-name').textContent = t.self.dnsName ?? t.self.name;
-        $('ts-ip').textContent = t.self.ip ?? '–';
-        $('ts-version').textContent = t.version ?? '–';
-        $('ts-magicdns').textContent = t.magicDNS ? 'on' : 'off';
-        $('ts-account').textContent = t.account ?? '–';
-        $('ts-https').textContent = t.https?.enabled ? 'on' : 'off';
-        $('ts-expiry').textContent = t.self.keyExpiry ? new Date(t.self.keyExpiry).toLocaleDateString() : 'never';
-
-        // Things worth acting on, in the order they matter.
-        const notes = [];
-        for (const h of t.health ?? []) notes.push(['bad', h]);
-        if (!t.magicDNS) {
-            notes.push(['bad', 'MagicDNS is off, so other devices have to use the 100.x address rather than the name. Turn it on in the DNS page of the admin console.']);
-        }
-        if (t.exitNode) {
-            notes.push([
-                'bad',
-                `This machine sends its internet traffic through ${t.exitNode.mullvad ? 'the Mullvad exit node' : 'the exit node'} ${t.exitNode.name}${t.exitNode.online ? '' : ', which is offline right now'}. So do the Cloudflare tunnel and every app on it. To stop, run: sudo tailscale set --exit-node=`,
-            ]);
-        }
-        if (t.self.keyExpiry) {
-            notes.push([
-                'warn',
-                `This machine has to be signed in again on ${new Date(t.self.keyExpiry).toLocaleDateString()}, and until then nothing can reach it over Tailscale. For a server, turn that off: in the admin console, open Machines, select the … beside ${t.self.name}, then Disable key expiry.`,
-            ]);
-        }
-        $('ts-notes').innerHTML = notes
-            .map(([kind, text]) => `<div class="verdict ${kind}">${escapeHtml(text)}</div>`)
-            .join('');
-    }
-
-    // HTTPS for apps.
-    const check = (done, text) => `<li><span class="svc-dot ${done ? 'ok' : 'bad'}"></span><span>${text}</span></li>`;
-    const httpsOn = Boolean(t.https?.enabled);
-    $('ts-checks').innerHTML = [
-        check(t.running, t.running ? 'Tailscale is running on this machine.' : 'Tailscale is not running on this machine. See <strong>This machine</strong>.'),
-        check(t.magicDNS, t.magicDNS ? 'MagicDNS is on.' : 'MagicDNS is off.'),
-        check(httpsOn, httpsOn ? 'HTTPS certificates are on for your tailnet.' : 'HTTPS certificates are off for your tailnet.'),
-    ].join('');
-    $('ts-enable-https').hidden = !t.running || httpsOn;
-    $('ts-cert-name').textContent = t.self?.dnsName ?? 'this machine’s name';
-
-    const ready = t.running && httpsOn;
-    $('ts-serve').innerHTML = (t.serve ?? [])
-        .map((a) => {
-            const note = a.funnel
-                ? `<p class="ts-row-note warn">Tailscale Funnel is on for this port, so this address is open to the whole internet, not just your tailnet. Turn Funnel off with <code>tailscale funnel --https=${a.port} off</code> if that is not what you want.</p>`
-                : a.broken
-                  ? `<p class="ts-row-note warn">${escapeHtml(a.label)}'s network port is off, so this address has nothing to reach. Turn the port back on in its settings, or turn this off.</p>`
-                  : a.blocked
-                    ? `<p class="ts-row-note muted">${escapeHtml(a.blocked)}</p>`
-                    : '';
-            const dav =
-                a.key === 'nextcloud' && a.on && a.url
-                    ? `<span class="ts-addr"><span class="muted">In a file manager: <code>davs://${escapeHtml(new URL(a.url).host)}/remote.php/webdav/</code></span>${tsCopy(`davs://${new URL(a.url).host}/remote.php/webdav/`)}</span>`
-                    : '';
-            const address = a.url
-                ? a.on
-                    ? `<span class="ts-addr"><a href="${escapeHtml(a.url)}" target="_blank" rel="noreferrer noopener">${escapeHtml(a.url)} ↗</a>${tsCopy(a.url)}</span>`
-                    : `<span class="muted">Would be at ${escapeHtml(a.url)}</span>`
-                : '';
-            // Off while its own request is out, whatever the state says: this
-            // whole list is redrawn on every Tailscale read, and that redraw
-            // used to hand the switch back mid-request.
-            const disabled = isHeld(`ts-serve:${a.key}`) || (!a.on && (!ready || a.blocked)) ? 'disabled' : '';
-            return `<div class="ts-row">
-                <div class="ts-row-main">
-                    <span class="ts-row-title">${escapeHtml(a.label)}${a.localPort ? ` <span class="muted">→ port ${a.localPort}</span>` : ''}</span>
-                    ${address}
-                    ${dav}
-                </div>
-                <label class="switch" title="${a.on ? 'Turn HTTPS off' : 'Turn HTTPS on'}">
-                    <input type="checkbox" data-ts-serve="${escapeHtml(a.key)}" ${a.on ? 'checked' : ''} ${disabled} aria-label="HTTPS for ${escapeHtml(a.label)}">
-                    <span class="track"></span>
-                </label>
-                ${note}
-            </div>`;
-        })
-        .join('') || '<p class="muted">Tailscale is not running on this machine.</p>';
-
-    // Your devices.
-    const devices = t.devices ?? [];
-    $('ts-device-count').textContent = devices.length
-        ? `${devices.filter((d) => d.online).length} of ${devices.length} online`
-        : '–';
-    const owners = new Set(devices.map((d) => d.owner).filter(Boolean));
-    $('ts-devices').innerHTML = devices.length
-        ? devices
-              .map((d) => {
-                  const status = d.self
-                      ? 'this machine'
-                      : d.online
-                        ? `online${d.connection ? ` · ${d.connection}` : ''}`
-                        : d.lastSeen
-                          ? `last seen ${relativeTime(d.lastSeen)}`
-                          : 'offline';
-                  const meta = [TS_OS_NAMES[d.os] ?? d.os, owners.size > 1 ? d.owner : null, d.exitNode ? 'your exit node' : null]
-                      .filter(Boolean)
-                      .map(escapeHtml)
-                      .join(' · ');
-                  return `<div class="ts-row">
-                    <div class="ts-row-main">
-                        <span class="ts-row-title"><span class="svc-dot ${d.online ? 'ok' : ''}"></span>${escapeHtml(d.name)}
-                            <span class="muted">${escapeHtml(status)}</span></span>
-                        ${meta ? `<span class="muted">${meta}</span>` : ''}
-                        ${d.dnsName ? `<span class="ts-addr"><span>${escapeHtml(d.dnsName)}</span>${tsCopy(d.dnsName)}</span>` : ''}
-                        ${d.ip ? `<span class="ts-addr"><span>${escapeHtml(d.ip)}</span>${tsCopy(d.ip)}</span>` : ''}
-                    </div>
-                </div>`;
-              })
-              .join('')
-        : '<p class="muted">Tailscale is not running on this machine, so there is no tailnet to list.</p>';
-
-    // The apps' own pages offer the HTTPS addresses switched on above.
-    refreshAppLinks();
-
-    // Install: which account to sign in with.
-    const acct = $('ts-install-account');
-    acct.hidden = !t.account;
-    if (t.account) {
-        const apple = /@privaterelay\.appleid\.com$/i.test(t.account);
-        acct.innerHTML = `This machine is signed in as <strong>${escapeHtml(t.account)}</strong>.` +
-            (apple
-                ? ' That is a private address from Sign in with Apple, so on your other devices choose <strong>Sign in with Apple</strong> and use the same Apple Account.'
-                : ' Use the same account on your other devices.');
-    }
-}
-
-for (const button of document.querySelectorAll('[data-ts-refresh]')) {
-    button.addEventListener('click', async () => {
-        button.disabled = true;
-        await loadTailscale({ fresh: true });
-        button.disabled = false;
-    });
-}
-
-$('tab-tailscale').addEventListener('click', async (event) => {
-    const os = event.target.closest('[data-ts-os]');
-    if (os) {
-        for (const chip of document.querySelectorAll('[data-ts-os]')) chip.classList.toggle('active', chip === os);
-        for (const page of document.querySelectorAll('[data-ts-os-page]')) page.hidden = page.dataset.tsOsPage !== os.dataset.tsOs;
-    }
-});
-
-$('ts-serve').addEventListener('change', async (event) => {
-    const box = event.target.closest('[data-ts-serve]');
-    if (!box) return;
-    const key = box.dataset.tsServe;
-    const on = box.checked;
-    const app = tsState?.serve?.find((a) => a.key === key);
-    const held = `ts-serve:${key}`;
-    if (isHeld(held)) return;
-    // Back to what it really is until the job says otherwise.
-    box.checked = !on;
-    holdControl(held, box);
-    try {
-        // A refusal is toasted by queueAction, and a failed job shows in the peek.
-        await queueAction({
-            title: `${on ? 'Turning on' : 'Turning off'} Tailscale HTTPS for ${app?.label ?? key}`,
-            request: (headers) =>
-                api(`/api/tailscale/serve/${encodeURIComponent(key)}`, { method: 'POST', body: { on }, headers }),
-        });
-        await loadTailscale({ fresh: true });
-    } finally {
-        // Let go, then drawn again from whatever is known -- the fresh read if
-        // it worked, the last one if it did not. loadTailscale draws nothing
-        // when it fails, which used to leave this switch off until a reload.
-        pendingControls.delete(held);
-        renderTailscale();
-    }
-    loadApps().catch(() => {});
-});
-
-// --- the Mullvad exit node ---
-
-let mvState = null;
-let mvLocations = null;
-let mvPoll = null;
-
-async function loadMullvad() {
-    try {
-        mvState = await api('/api/mullvad');
-    } catch {
-        return;
-    }
-    renderMullvad();
-    if (!mvLocations) {
-        api('/api/mullvad/locations')
-            .then((r) => {
-                mvLocations = r.locations;
-                renderMullvadLocations();
-            })
-            .catch((e) => {
-                $('mv-location-new').innerHTML = `<option value="">Could not load Mullvad's cities: ${escapeHtml(e.message)}</option>`;
-            });
-    }
-}
-
-function renderMullvadLocations() {
-    const options = (selected) =>
-        (mvLocations ?? [])
-            .map(
-                (l) =>
-                    `<option value="${escapeHtml(l.id)}" ${l.id === selected ? 'selected' : ''}>${escapeHtml(l.label)}${l.km !== null ? ` · ${l.km.toLocaleString()} km` : ''}</option>`,
-            )
-            .join('');
-    const fresh = $('mv-location-new');
-    fresh.innerHTML = options(fresh.value || mvLocations?.[0]?.id);
-    $('mv-location').innerHTML = options(mvState?.location);
-}
-
-function renderMullvad() {
-    const m = mvState;
-    if (!m) return;
-    $('mv-setup').hidden = m.connected;
-    for (const id of ['mv-live', 'mv-move', 'mv-remove-card']) $(id).hidden = !m.connected;
-    $('mv-use').hidden = true;
-    clearTimeout(mvPoll);
-    if (!m.connected) return;
-    if (mvLocations) renderMullvadLocations();
-
-    const ts = m.tailscale;
-    const running = Boolean(m.container?.running);
-    const signedIn = ts?.state === 'Running';
-    const ready = running && m.tunnelUp && signedIn && ts.approved;
-
-    const tag = $('mv-state');
-    tag.textContent = ready ? 'ready' : !running ? 'stopped' : !m.tunnelUp ? 'not connected to Mullvad' : 'needs finishing';
-    tag.className = `tag ${ready ? 'ok' : 'warn'}`;
-
-    $('mv-server').textContent = m.relay ? `${m.relay} · ${m.locationLabel ?? ''}` : '–';
-    $('mv-exit').textContent = m.exit
-        ? `${m.exit.ip} · ${[m.exit.city, m.exit.country].filter(Boolean).join(', ')}${m.exit.mullvad ? '' : ' (not Mullvad!)'}`
-        : '–';
-    $('mv-expiry').textContent = m.expiry ? `paid until ${new Date(m.expiry).toLocaleDateString()}` : '–';
-    $('mv-device').textContent = m.deviceName ?? '–';
-
-    $('mv-checks-title').textContent = ready ? 'Status' : 'Finish setting it up';
-    const check = (done, text) => `<li><span class="svc-dot ${done ? 'ok' : 'bad'}"></span><span>${text}</span></li>`;
-    $('mv-checks').innerHTML = [
-        check(running, running ? 'The exit node is running.' : 'The exit node is not running. Its log is under All logs.'),
-        check(m.tunnelUp, m.tunnelUp ? 'Connected to Mullvad.' : 'Not connected to Mullvad yet. Give it a minute after starting; if it stays like this, try another city.'),
-        check(signedIn, signedIn ? `Signed in to your tailnet as <strong>${escapeHtml(ts.name ?? 'home-mullvad')}</strong>.` : 'Not signed in to your tailnet yet.'),
-        check(ts?.approved, ts?.approved ? 'Approved as an exit node.' : 'Not approved as an exit node yet.'),
-    ].join('');
-
-    // The one thing to do next, spelled out.
-    let next = '';
-    if (running && !signedIn && ts?.authURL) {
-        next = `<div class="verdict">
-            <p><strong>Sign it in to your tailnet.</strong> Open this link and sign in with the same account as this machine${
-                /@privaterelay\.appleid\.com$/i.test(tsState?.account ?? '') ? ' (Sign in with Apple)' : ''
-            }:</p>
-            <p><a href="${escapeHtml(ts.authURL)}" target="_blank" rel="noreferrer noopener">${escapeHtml(ts.authURL)} ↗</a></p>
-        </div>`;
-    } else if (signedIn && !ts.approved) {
-        next = `<div class="verdict">
-            <p><strong>Approve it as an exit node.</strong> Tailscale asks for this once, so nobody can turn a device into an exit node without you knowing.</p>
-            <ol class="steps">
-                <li>Open <a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noreferrer noopener">Machines in the admin console ↗</a>.</li>
-                <li>Find <strong>${escapeHtml(ts.name ?? 'home-mullvad')}</strong>, select <strong>…</strong>, then <strong>Edit route settings</strong>.</li>
-                <li>Tick <strong>Use as exit node</strong> and save.</li>
-                <li>While you are there, select <strong>…</strong> again and choose <strong>Disable key expiry</strong>, so it does not stop working in six months.</li>
-            </ol>
-        </div>`;
-    }
-    $('mv-next').innerHTML = next;
-
-    $('mv-use').hidden = !ready;
-    const name = ts?.name ?? 'home-mullvad';
-    for (const el of document.querySelectorAll('.mv-name')) el.textContent = name;
-    $('mv-linux-on').textContent = `sudo tailscale set --exit-node=${name}`;
-
-    // While it waits on something done elsewhere -- a sign-in, an approval --
-    // the page notices by itself rather than needing Check again.
-    if (!ready && activeSubtab('tailscale') === 'ts-mullvad' && $('tab-tailscale').classList.contains('active')) {
-        mvPoll = setTimeout(loadMullvad, 8000);
-    }
-}
-
-document.querySelector('[data-subtab="ts-mullvad"]').addEventListener('click', loadMullvad);
-
-$('mv-refresh').addEventListener('click', async () => {
-    $('mv-refresh').disabled = true;
-    await loadMullvad();
-    $('mv-refresh').disabled = false;
-});
-
-$('mv-connect').addEventListener('click', async () => {
-    const err = $('mv-connect-error');
-    err.hidden = true;
-    const account = $('mv-account').value.replace(/\D/g, '');
-    const location = $('mv-location-new').value;
-    if (!account) {
-        err.textContent = 'Type your Mullvad account number first.';
-        err.hidden = false;
-        return;
-    }
-    $('mv-connect').disabled = true;
-    const result = await queueAction({
-        title: 'Setting up the Mullvad exit node',
-        request: (headers) => api('/api/mullvad/connect', { method: 'POST', body: { account, location }, headers }),
-    });
-    $('mv-connect').disabled = false;
-    if (result.ok) {
-        $('mv-account').value = '';
-    } else {
-        err.textContent = result.error || 'Setting it up did not finish. The Update Queue has its log.';
-        err.hidden = false;
-    }
-    loadMullvad();
-});
-
-$('mv-move-go').addEventListener('click', async () => {
-    const location = $('mv-location').value;
-    if (!location || location === mvState?.location) return toast('That is the city it is already in.');
-    $('mv-move-go').disabled = true;
-    await queueAction({
-        title: 'Moving the Mullvad exit node',
-        request: (headers) => api('/api/mullvad/location', { method: 'POST', body: { location }, headers }),
-    });
-    $('mv-move-go').disabled = false;
-    loadMullvad();
-});
-
-$('mv-remove').addEventListener('click', async () => {
-    const sure = await askConfirm({
-        title: 'Remove the Mullvad exit node?',
-        body: 'Devices using it go back to their normal connection. Its device is removed from your Mullvad account and its Tailscale sign-in is signed out. You can set it up again any time.',
-        confirmLabel: 'Remove',
-        danger: true,
-    });
-    if (!sure) return;
-    await queueAction({
-        title: 'Removing the Mullvad exit node',
-        request: (headers) => api('/api/mullvad/remove', { method: 'POST', headers }),
-    });
-    loadMullvad();
-});
-
-// Opening on the system this page is being read on saves a click.
-(() => {
-    const ua = navigator.userAgent;
-    const os = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
-        ? 'ios'
-        : /Android/.test(ua)
-          ? 'android'
-          : /Windows/.test(ua)
-            ? 'windows'
-            : /Macintosh/.test(ua)
-              ? 'mac'
-              : /Linux/.test(ua)
-                ? 'linux'
-                : null;
-    document.querySelector(`[data-ts-os="${os}"]`)?.click();
-})();
 
 // ------------------------------------------------------------------- logs ---
 
@@ -4265,8 +3001,8 @@ const refreshQueueSoon = debounce(async () => {
  * Work that does not take the screen away.
  *
  * Updating and rebuilding used to open the blocking overlay, which refused a
- * second request outright -- so lining up "update the panel" and "rebuild
- * Nextcloud" meant sitting through the first with nothing else usable. These
+ * second request outright -- so lining up "update the panel" and "update
+ * the server" meant sitting through the first with nothing else usable. These
  * now go to the queue instead: the server runs them one at a time as it always
  * did, the panel stays usable, and the Update Queue page shows what is running
  * and what is behind it.
@@ -4796,7 +3532,6 @@ function openJobStream() {
         );
         refreshStatus();
         loadApps();
-        loadTunnel().catch(() => {});
     });
     return jobStream;
 }
@@ -5283,7 +4018,7 @@ api('/api/session')
             const note = $('login-error');
             note.hidden = false;
             note.textContent =
-                'The stored password cannot be read, so none will be accepted. It was truncated by an old bug in how the hash was saved. Clear ADMIN_PASSWORD_HASH in the .env file in your install directory, recreate the panel container, and set a new password from Global settings.';
+                'The stored password cannot be read, so none will be accepted. It was truncated by an old bug in how the hash was saved. Clear ADMIN_PASSWORD_HASH in the .env file in your install directory, recreate the panel container, and set a new password from Panel settings.';
         }
         if (s.authenticated) {
             // showApp starts the polls, the services one included.
@@ -5307,105 +4042,11 @@ if ('serviceWorker' in navigator) {
     });
 }
 
-// ------------------------------------------------------- update every app --
-
-/*
- * Global settings, Update the apps: every app's Check and Update in one list.
- *
- * Each row presses the app's own buttons, on its own Updates tab, and shows
- * what that tab shows -- copied across as it changes. So there is one check
- * and one update per app, with everything they already get right (no update
- * until a check found one, never queued twice, the queue peek, the banner),
- * and the list cannot drift from the tabs.
- */
-const UPDATE_LABELS = { nextcloud: 'Nextcloud', jellyfin: 'Jellyfin', mealplan: 'Family Hub', minecraft: 'Minecraft' };
-let appsCheckedAt = 0;
-
-const isInstalled = (name) => serviceState[name]?.installed !== false;
-
-function syncAppUpdateRow(name) {
-    const row = document.querySelector(`#app-updates [data-app="${name}"]`);
-    if (!row) return;
-    const status = row.querySelector('.status-line');
-    const installed = isInstalled(name);
-    row.classList.toggle('absent', !installed);
-    if (installed) {
-        const src = $(`${name}-check-status`);
-        status.className = src.className;
-        status.innerHTML = src.innerHTML;
-    } else {
-        status.className = 'status-line';
-        status.innerHTML = '<span class="status-dot"></span><span class="status-body"><span class="status-head">Not installed</span></span>';
-    }
-    row.querySelector(`[data-press="${name}-check"]`).disabled = !installed || $(`${name}-check`).disabled;
-    row.querySelector(`[data-press="${name}-update"]`).disabled = !installed || $(`${name}-update`).disabled;
-    $('apps-update-all').disabled = !APP_KEYS.some((n) => isInstalled(n) && !$(`${n}-update`).disabled);
-}
-
-function buildAppUpdateRows() {
-    const box = $('app-updates');
-    if (!box) return;
-    if (!box.childElementCount) {
-        box.innerHTML = APP_KEYS.map((name) => `
-            <div class="app-update-row" data-app="${name}">
-              <strong>${escapeHtml(appsState?.apps?.[name]?.label ?? UPDATE_LABELS[name] ?? name)}</strong>
-              <p class="status-line"></p>
-              <div class="row">
-                <button type="button" class="ghost mini" data-press="${name}-check">Check</button>
-                <button type="button" class="primary mini" data-press="${name}-update" disabled>Update</button>
-              </div>
-            </div>`).join('');
-        for (const name of APP_KEYS) {
-            const sync = () => syncAppUpdateRow(name);
-            const watch = { attributes: true, childList: true, subtree: true, characterData: true };
-            for (const id of [`${name}-check-status`, `${name}-update`, `${name}-check`]) {
-                const el = $(id);
-                if (el) new MutationObserver(sync).observe(el, watch);
-            }
-        }
-    }
-    for (const name of APP_KEYS) syncAppUpdateRow(name);
-}
-
-$('app-updates').addEventListener('click', (event) => {
-    const button = event.target.closest('[data-press]');
-    if (button && !button.disabled) $(button.dataset.press)?.click();
-});
-
-function checkAllApps() {
-    appsCheckedAt = Date.now();
-    for (const name of APP_KEYS) {
-        if (isInstalled(name) && !$(`${name}-check`).disabled) $(`${name}-check`).click();
-    }
-}
-
-$('apps-check-all').addEventListener('click', checkAllApps);
-
-$('apps-update-all').addEventListener('click', async () => {
-    const ready = APP_KEYS.filter((n) => isInstalled(n) && !$(`${n}-update`).disabled);
-    if (!ready.length) return;
-    const label = (n) => appsState?.apps?.[n]?.label ?? UPDATE_LABELS[n] ?? n;
-    // A major version upgrades the app's database on its first start and
-    // cannot be rolled back, which is worth one look before it is part of a batch.
-    const major = ready.filter((n) => /major/i.test($(`${n}-check-status`)?.textContent ?? ''));
-    const ok = await askConfirm({
-        title: `Update ${ready.length === 1 ? label(ready[0]) : `${ready.length} apps`}?`,
-        body:
-            `${ready.map(label).join(', ')} will be updated one after another in the Update Queue. Each is down for a minute or so while it restarts.` +
-            (major.length
-                ? `\n\n${major.map(label).join(' and ')} would move to a new major version, which cannot be rolled back. Read the release notes first if you are unsure.`
-                : ''),
-        confirmLabel: 'Update',
-    });
-    if (!ok) return;
-    for (const n of ready) $(`${n}-update`).click();
-});
-
 // ----------------------------------------------------------------- backups --
 
 /**
- * The Backups page: one drive, each app's data as nightly dated copies, and
- * Nextcloud's files as a running copy -- plus the Restore tab.
+ * The Backups page: one drive, the server's worlds and the panel's settings as
+ * nightly dated copies -- plus the Restore tab.
  *
  * Destinations are chosen from a discovered list rather than typed, because a
  * mistyped path here does not fail: Docker creates a bind mount source that is
@@ -5452,50 +4093,6 @@ function whenAgo(iso) {
     return t.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-/** "last night at 3:01 AM", "today at 2:15 PM", or a date for anything older. */
-function whenFinished(iso) {
-    const t = new Date(iso);
-    const time = t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-    const days = Math.round((day(new Date()) - day(t)) / 86_400_000);
-    if (days === 0) return t.getHours() < 6 ? `last night at ${time}` : `today at ${time}`;
-    if (days === 1) return t.getHours() < 6 ? `the night before last at ${time}` : `yesterday at ${time}`;
-    return t.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-}
-
-const plural = (n, one, many = `${one}s`) => `${Number(n).toLocaleString()} ${n === 1 ? one : many}`;
-
-/**
- * Nextcloud's files, which are mirrored in the same run as its database: said
- * as a finished thing -- when it ended, what the drive now holds, what that
- * night changed -- so a quiet "copied" is not left to be read as "running".
- */
-function snapFilesLine(f) {
-    if (!f?.hasFiles) return '';
-    if (f.included === false) return '<div class="muted">Switched off: your files are not mirrored. What is already on the drive is left as it is.</div>';
-    if (!f.lastRunAt) return '<div class="muted">Files mirror: has not run yet. It runs tonight at 3 AM, or press Back up now.</div>';
-    const log = logLink(f.lastLog);
-    if (f.lastOk === false) {
-        return `<div class="bad-text"><strong>✗ Files mirror failed</strong> ${escapeHtml(whenFinished(f.lastRunAt))}: ${escapeHtml(f.lastError ?? '')}${log}</div>`;
-    }
-    const took = f.lastStartedAt ? Math.max(1, Math.round((new Date(f.lastRunAt) - new Date(f.lastStartedAt)) / 60_000)) : null;
-    const st = f.lastStats;
-    const held = f.heldDeletes;
-    const what = st
-        ? `<div class="hint">Everything ${mirrorExcluded().length ? 'chosen ' : ''}in Nextcloud &mdash; ${plural(st.files, 'item')}, ${humanBytes(st.bytes ?? 0)} &mdash; is on the drive.
-             That run copied ${plural(st.copied ?? 0, 'new or changed file')}${st.copiedBytes ? ` (${humanBytes(st.copiedBytes)})` : ''}
-             and removed ${plural(held ? 0 : st.removed ?? 0, 'item')} no longer in Nextcloud.</div>`
-        : '';
-    const skipped = f.lastSkipped
-        ? `<div class="bad-text" title="Usually their names have characters the drive cannot store, such as : or ?. The full list is in the log of that run.">${plural(f.lastSkipped, 'file')} could not be written to the drive.</div>`
-        : '';
-    const heldLine = held
-        ? `<div class="bad-text">${held > 0 ? plural(held, 'file') : 'Some files'} no longer in Nextcloud were all kept on the drive: more than the ${f.maxDeletes} a mirror removes by itself in one night.
-             <button type="button" class="ghost mini" data-snap-allow-deletes>Remove them from the drive</button></div>`
-        : '';
-    return `<div class="ok-text"><strong>✓ Files mirror finished</strong> ${escapeHtml(whenFinished(f.lastRunAt))}${took ? ` · took ${took} min` : ''}${log}</div>${what}${skipped}${heldLine}`;
-}
-
 /** A link to a run's whole log, which lives in the install's logs/backups folder. */
 const logLink = (name) =>
     name ? ` · <a href="/api/snapshots/logs/${encodeURIComponent(name)}" target="_blank" rel="noopener">View log</a>` : '';
@@ -5510,108 +4107,6 @@ function snapLastLine(s) {
     return `<div class="ok-text"><strong>✓ Backed up</strong> ${escapeHtml(whenAgo(last.at))}${size}${logLink(last.log)}</div>`;
 }
 
-// ---------------------------------------------------------- mirror picker --
-// What the files mirror leaves out. The listing is read from the machine when
-// the picker is first opened (it runs du over every file); what is left out
-// is the setting, so a folder made later is mirrored from the start.
-
-let mirrorFolders = null;
-let mirrorFoldersError = '';
-
-/** Paths left out: from the ticks while editing, otherwise as saved. */
-function mirrorExcluded() {
-    const boxes = document.querySelectorAll('#mirror-folders input[data-mirror-path]');
-    if (boxes.length && isDirty('backup')) return [...boxes].filter((b) => !b.checked).map((b) => b.dataset.mirrorPath);
-    return backupConfig?.excluded ?? [];
-}
-
-function buildMirrorPick() {
-    const d = document.createElement('details');
-    d.id = 'mirror-pick';
-    d.className = 'mirror-pick';
-    d.innerHTML = '<summary></summary><div id="mirror-folders" class="mirror-folders"><p class="hint">Reading the folders…</p></div>';
-    d.addEventListener('toggle', () => {
-        if (d.open && !mirrorFolders) loadMirrorFolders();
-    });
-    d.addEventListener('change', (e) => {
-        if (e.target.matches('[data-mirror-all]')) {
-            const group = e.target.closest('.mirror-group');
-            group.querySelectorAll('input[data-mirror-path]').forEach((b) => { b.checked = e.target.checked; });
-        }
-        syncMirrorHeads();
-        setFormDirty('backup', true);
-        mirrorSummary();
-    });
-    setTimeout(mirrorSummary);
-    return d;
-}
-
-/** Each group's own box: ticked when all of it is, half when some is. */
-function syncMirrorHeads() {
-    for (const group of document.querySelectorAll('#mirror-folders .mirror-group')) {
-        const boxes = [...group.querySelectorAll('input[data-mirror-path]')];
-        const head = group.querySelector('[data-mirror-all]');
-        const on = boxes.filter((b) => b.checked).length;
-        head.checked = on === boxes.length;
-        head.indeterminate = on > 0 && on < boxes.length;
-    }
-}
-
-function mirrorSummary() {
-    const sum = document.querySelector('#mirror-pick > summary');
-    if (!sum) return;
-    const n = mirrorExcluded().length;
-    sum.textContent = n ? `Choose what is mirrored (${n} left out)` : 'Choose what is mirrored (everything)';
-}
-
-async function loadMirrorFolders() {
-    try {
-        const r = await api('/api/backup/folders');
-        mirrorFolders = r.sources ?? [];
-        mirrorFoldersError = r.error ?? '';
-    } catch (e) {
-        mirrorFoldersError = e.message;
-    }
-    renderMirrorFolders();
-}
-
-function renderMirrorFolders() {
-    mirrorSummary();
-    const box = $('mirror-folders');
-    if (!box || !mirrorFolders) return;
-    if (mirrorFoldersError) {
-        box.innerHTML = `<p class="bad-text">Could not read the folders: ${escapeHtml(mirrorFoldersError)}</p>`;
-        return;
-    }
-    const out = new Set(backupConfig?.excluded ?? []);
-    const item = (i) => `
-        <label class="check mirror-item">
-          <input type="checkbox" data-mirror-path="${escapeHtml(i.path)}"${out.has(i.path) ? '' : ' checked'}>
-          <span>${i.folder ? '📁 ' : ''}${escapeHtml(i.label)}</span>
-          <span class="muted">${humanBytes(i.bytes)}</span>
-        </label>`;
-    const group = (title, items) =>
-        items.length
-            ? `<div class="mirror-group">
-                 <label class="check mirror-head"><input type="checkbox" data-mirror-all${items.every((i) => !out.has(i.path)) ? ' checked' : ''}> <strong>${escapeHtml(title)}</strong></label>
-                 ${items.map(item).join('')}
-               </div>`
-            : '';
-    box.innerHTML =
-        `<p class="hint">Untick anything you do not want mirrored. What is unticked is left on the drive exactly as it is now:
-           no longer updated, and <strong>not removed</strong>. Tick it again and it catches up on the next run.
-           Changes take effect when you save.</p>` +
-        mirrorFolders
-            .map((src) =>
-                src.nextcloud
-                    ? src.users.map((u) => group(`${u.name}'s files`, u.items) + group(`${u.name}: older versions and trash`, u.extras)).join('') +
-                      group("Nextcloud's own files", src.other)
-                    : group(src.path, src.other),
-            )
-            .join('');
-    syncMirrorHeads();
-}
-
 function renderSnapshots(keepEdits) {
     const box = $('snap-services');
     if (!snapState || !box) return;
@@ -5621,52 +4116,17 @@ function renderSnapshots(keepEdits) {
         $('snap-keep').value = c.keep ?? 3;
     }
     const checked = (s) => (keepEdits && $(`snap-svc-${s.key}`) ? $(`snap-svc-${s.key}`).checked : s.included);
-    // Nextcloud is two things to back up, each a row of its own: the dated
-    // copies of its database and settings, and the mirror of the files.
-    const label = (s) => (s.key === 'nextcloud' ? 'Nextcloud: database and settings' : s.label);
     const row = (s) => `
         <div class="snap-row${s.present ? '' : ' absent'}">
           <label class="check">
             <input type="checkbox" id="snap-svc-${s.key}"${checked(s) ? ' checked' : ''}${s.present ? '' : ' disabled'}>
-            <strong>${escapeHtml(label(s))}</strong>
+            <strong>${escapeHtml(s.label)}</strong>
           </label>
           <p class="hint">${escapeHtml(s.what)}</p>
           <div class="snap-status">${snapLastLine(s)}</div>
           <button type="button" class="ghost mini" data-snap-run="${s.key}"${s.present && c.keep !== 0 ? '' : ' disabled'}>Back up now</button>
         </div>`;
-    const f = snapState.files;
-    const filesRow = () => {
-        if (!f?.hasFiles) return '';
-        const on = keepEdits && $('snap-svc-nextcloud-files') ? $('snap-svc-nextcloud-files').checked : f.included !== false;
-        const out = mirrorExcluded().length;
-        return `
-        <div class="snap-row" id="snap-files-row">
-          <label class="check">
-            <input type="checkbox" id="snap-svc-nextcloud-files"${on ? ' checked' : ''}>
-            <strong>Nextcloud: your files</strong>
-          </label>
-          <p class="hint">
-            Your photos, documents and every other file, mirrored to
-            <strong>${escapeHtml((f.folders ?? []).join(', ') || 'the drive')}</strong> as ordinary files you can open on any computer.
-            Each night that folder is made to match Nextcloud, so anything in it that is no longer in Nextcloud is removed.
-            More than ${f.maxDeletes ?? 250} removals in one night are held here for you to confirm.
-            It reads the files straight from this machine, so it runs even while Nextcloud is switched off.
-          </p>
-          <div class="snap-status">${snapFilesLine(f)}</div>
-          <div class="mirror-pick-slot"></div>
-          <button type="button" class="ghost mini" data-snap-run="nextcloud-files">Back up now</button>
-        </div>`;
-    };
-    // The picker is kept across redraws rather than rebuilt, so ticks being
-    // made in it are not thrown away when the page refreshes its status.
-    const pick = $('mirror-pick');
-    pick?.remove();
-    box.innerHTML = snapState.services.map((s) => row(s) + (s.key === 'nextcloud' ? filesRow() : '')).join('');
-    const slot = box.querySelector('.mirror-pick-slot');
-    if (slot) {
-        slot.replaceWith(pick ?? buildMirrorPick());
-        if (!keepEdits) renderMirrorFolders();
-    }
+    box.innerHTML = snapState.services.map(row).join('');
     // Every run's whole log, in a folder of its own on this machine.
     const logs = $('snap-logs');
     if (logs) {
@@ -5762,7 +4222,7 @@ $('backup-save').addEventListener('click', async () => {
                 title: `Remove ${removing.count} backup cop${removing.count === 1 ? 'y' : 'ies'} (${humanBytes(removing.bytes)}) from the drive?`,
                 body:
                     `${keep === 0 ? 'Keeping none removes every copy on the drive' : `Keeping the last ${keep} removes the older ones`}:\n\n${removing.lines.join('\n')}\n\n` +
-                    'They cannot be restored from afterwards. Nextcloud\'s files on the drive (the data folder) are not touched.',
+                    'They cannot be restored from afterwards.',
                 confirmLabel: 'Remove and save',
                 danger: true,
             });
@@ -5774,16 +4234,11 @@ $('backup-save').addEventListener('click', async () => {
         const box = $(`snap-svc-${s.key}`);
         if (box && s.present) services[s.key] = box.checked;
     }
-    if ($('snap-svc-nextcloud-files')) services['nextcloud-files'] = $('snap-svc-nextcloud-files').checked;
     try {
         // The drive first: the nightly copies need one to be switched on.
         await api('/api/backup', {
             method: 'PUT',
-            body: {
-                destination: $('backup-destination').value,
-                // Only once the picker has been read: before that its ticks are not there to go by.
-                ...(document.querySelector('#mirror-folders input[data-mirror-path]') ? { excluded: mirrorExcluded() } : {}),
-            },
+            body: { destination: $('backup-destination').value },
         });
         await api('/api/snapshots', {
             method: 'PUT',
@@ -5807,29 +4262,26 @@ $('backup-save').addEventListener('click', async () => {
     }
 });
 
-/** Backs up one app, or every one that is ticked when `service` is null. */
-async function runSnapshots(service, { allowDeletes = false } = {}) {
+/** Backs up one thing, or every one that is ticked when `service` is null. */
+async function runSnapshots(service) {
     if (isDirty('backup')) {
         toast('Save or discard your changes first.', 'bad');
         return;
     }
-    const files = service === 'nextcloud-files';
-    const label = files ? null : service ? snapState?.services.find((s) => s.key === service)?.label : null;
+    const label = service ? snapState?.services.find((s) => s.key === service)?.label : null;
     const pending = runAction({
         key: 'snapshots',
-        title: files ? "Mirroring Nextcloud's files" : label ? `Backing up ${label}` : 'Backing up app data',
+        title: label ? `Backing up ${label}` : 'Backing up',
         note: 'Copying to the drive. This runs in the manager, so closing this page does not stop it.',
-        request: () => api('/api/snapshots/run', { method: 'POST', body: service ? { service, allowDeletes } : {} }),
+        request: () => api('/api/snapshots/run', { method: 'POST', body: service ? { service } : {} }),
     });
     if (pendingAction) {
-        // One "> " line per app, and for the files mirror one more per folder it copies.
+        // One "> " line per thing copied.
         const keepsNone = snapState?.config?.keep === 0;
         const chosen = keepsNone
             ? []
             : (snapState?.services ?? []).filter((s) => s.present && (service ? s.key === service : s.included));
-        const f = snapState?.files;
-        const withFiles = f?.hasFiles && (service ? files : f.included !== false) ? 1 + (f.folders?.length || 1) : 0;
-        pendingAction.snapTotal = chosen.length + withFiles || 1;
+        pendingAction.snapTotal = chosen.length || 1;
         pendingAction.snapIndex = -1;
     }
     const job = await pending;
@@ -5837,21 +4289,9 @@ async function runSnapshots(service, { allowDeletes = false } = {}) {
 }
 
 $('snap-run-all').addEventListener('click', () => runSnapshots(null));
-$('snap-services').addEventListener('click', async (event) => {
+$('snap-services').addEventListener('click', (event) => {
     const button = event.target.closest('[data-snap-run]');
     if (button) runSnapshots(button.dataset.snapRun);
-    if (event.target.closest('[data-snap-allow-deletes]')) {
-        const n = snapState?.files?.heldDeletes ?? 0;
-        const ok = await askConfirm({
-            title: `Remove ${n > 0 ? n : 'those'} files from the backup drive?`,
-            body:
-                'They are on the drive but no longer in Nextcloud. That many at once can mean Nextcloud lost them rather than that you deleted them, ' +
-                'so check they are really meant to go first: once removed from the drive they cannot be recovered from it.',
-            confirmLabel: 'Remove them',
-            danger: true,
-        });
-        if (ok) runSnapshots('nextcloud-files', { allowDeletes: true });
-    }
 });
 
 // --------------------------------------------------------------- restore --
@@ -5859,17 +4299,10 @@ $('snap-services').addEventListener('click', async (event) => {
 const COPY_KIND = { nightly: 'Nightly', manual: 'Backed up by hand', 'before-restore': 'Saved before a restore' };
 
 const RESTORE_WARNINGS = {
-    nextcloud:
-        'Nextcloud is unavailable for a few minutes. Users, shares, calendars, contacts and settings go back to how they were then. ' +
-        'Your files stay as they are now, and Nextcloud checks every one of them afterwards.',
-    jellyfin: 'Jellyfin stops for a minute. Users, watch history and libraries go back to how they were then.',
-    mealplan:
-        'Family Hub stops for a moment. The family, every event, chore, week, recipe and list, and its settings go back to how they were then. ' +
-        'That includes the calendar link phones subscribe to: if you made a new link since this copy, the old one works again and the new one stops.',
     minecraft: 'The Minecraft server stops, and everyone playing is disconnected. The worlds go back to how they were then.',
     panel:
         'The panel restarts. Every setting and password it keeps goes back to how it was then, including the password you sign in to this panel with. ' +
-        'Apps keep running; a changed setting takes effect the next time that app is updated or restarted.',
+        'The server keeps running; a changed setting takes effect the next time it is updated or restarted.',
 };
 
 async function loadRestore() {
@@ -5905,9 +4338,6 @@ async function loadRestore() {
                       .join('')
                 : '<li class="muted">No copies on the drive yet.</li>';
             const options =
-                (s.key === 'nextcloud'
-                    ? `<label class="check"><input type="checkbox" id="restore-putback-${s.key}"> Also put back files that are missing from Nextcloud, from the copy of its files on the drive</label>`
-                    : '') +
                 `<label class="check"><input type="checkbox" id="restore-nosave-${s.key}"> Don't save it as it is now first (only if it is too broken to be copied)</label>`;
             return `
             <article class="card">
@@ -5929,7 +4359,6 @@ $('restore-list').addEventListener('click', async (event) => {
     const key = id.split('/')[0];
     const s = snapState?.services.find((x) => x.key === key);
     const when = new Date(button.dataset.restoreWhen).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-    const putBack = Boolean($(`restore-putback-${key}`)?.checked);
     const saveFirst = !$(`restore-nosave-${key}`)?.checked;
     const ok = await askConfirm({
         title: `Restore ${s?.label ?? key} to ${when}?`,
@@ -5937,8 +4366,7 @@ $('restore-list').addEventListener('click', async (event) => {
             `${RESTORE_WARNINGS[key] ?? ''}\n\n` +
             (saveFirst
                 ? 'It is saved as it is now first, so you can undo this from the same list.'
-                : 'It will NOT be saved first, so this cannot be undone.') +
-            (putBack ? '\n\nMissing files are copied back from the drive; files that are there now are left alone.' : ''),
+                : 'It will NOT be saved first, so this cannot be undone.'),
         confirmLabel: 'Restore',
         danger: true,
     });
@@ -5946,9 +4374,9 @@ $('restore-list').addEventListener('click', async (event) => {
     const job = await runAction({
         key: 'restore',
         title: `Restoring ${s?.label ?? key}`,
-        note: 'This runs in the manager, so closing this page does not stop it. It cannot be cancelled once started: stopped half way, the app would be left part restored.',
+        note: 'This runs in the manager, so closing this page does not stop it. It cannot be cancelled once started: stopped half way, it would be left part restored.',
         cancellable: false,
-        request: () => api('/api/snapshots/restore', { method: 'POST', body: { id, putBack, saveFirst } }),
+        request: () => api('/api/snapshots/restore', { method: 'POST', body: { id, saveFirst } }),
     });
     if (job) {
         loadBackup().catch(() => {});

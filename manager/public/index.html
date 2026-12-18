@@ -24,6 +24,8 @@
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e8e8e8">
 
 <link rel="stylesheet" href="/style.css">
+<!-- The Minecraft theme, layered over style.css: same classes, new look. -->
+<link rel="stylesheet" href="/theme.css">
 <!-- A file, not an inline data URI: replace manager/public/favicon.svg to
      change it and nothing here has to be edited. -->
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -71,75 +73,66 @@
            selectTab sets both. On first paint nothing has navigated yet, so the
            starting row has to say so itself or the panel opens with no entry
            lit. -->
+      <p class="nav-group-title">Minecraft</p>
       <div class="nav-row active">
-        <button class="nav-item active" data-tab="overview" title="Overview">
-          <span class="nav-dot" data-health="overview"></span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></svg>
-          <span class="label">Overview</span>
-        </button>
-      </div>
-
-      <p class="nav-group-title">Apps</p>
-      <div class="nav-row">
-        <button class="nav-item" data-tab="nextcloud" title="Nextcloud">
-          <span class="nav-dot" data-health="nextcloud"></span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16.5a3.5 3.5 0 00-.7-6.9 5.5 5.5 0 00-10.5-1.2A4.2 4.2 0 006 16.5z"/><circle cx="12" cy="12.5" r="2.2"/></svg>
-          <span class="label">Nextcloud</span>
-        </button>
-        <label class="switch mini" title="Start or stop Nextcloud">
-          <input type="checkbox" data-service="nextcloud" aria-label="Start or stop Nextcloud">
-          <span class="track"></span>
-        </label>
-      </div>
-      <div class="nav-row">
-        <button class="nav-item" data-tab="jellyfin" title="Jellyfin">
-          <span class="nav-dot" data-health="jellyfin"></span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M10 8.5l5 2.9-5 2.9z"/><path d="M8 20.5h8"/></svg>
-          <span class="label">Jellyfin</span>
-        </button>
-        <label class="switch mini" title="Start or stop Jellyfin">
-          <input type="checkbox" data-service="jellyfin" aria-label="Start or stop Jellyfin">
-          <span class="track"></span>
-        </label>
-      </div>
-      <div class="nav-row">
-        <button class="nav-item" data-tab="mealplan" title="Family Hub">
-          <span class="nav-dot" data-health="mealplan"></span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18"/></svg>
-          <span class="label">Family Hub</span>
-        </button>
-        <label class="switch mini" title="Start or stop Family Hub">
-          <input type="checkbox" data-service="mealplan" aria-label="Start or stop Family Hub">
-          <span class="track"></span>
-        </label>
-      </div>
-      <div class="nav-row">
-        <button class="nav-item" data-tab="minecraft" title="Minecraft">
-          <span class="nav-dot" data-health="minecraft"></span>
+        <button class="nav-item active" data-tab="server" title="Server">
+          <span class="nav-dot" data-health="server"></span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l8.5 4.6v9.2L12 21.2l-8.5-4.6V7.4z"/><path d="M3.5 7.4L12 12l8.5-4.6M12 12v9.2"/></svg>
-          <span class="label">Minecraft</span>
+          <span class="label">Server</span>
         </button>
         <label class="switch mini" title="Start or stop Minecraft">
           <input type="checkbox" data-service="minecraft" aria-label="Start or stop Minecraft">
           <span class="track"></span>
         </label>
       </div>
-
-      <p class="nav-group-title">Network</p>
-      <!-- No switch: the connector runs while an account is connected and stops
-           when it is disconnected, so a switch of its own could only disagree. -->
       <div class="nav-row">
-        <button class="nav-item" data-tab="tunnel" title="Tunnel &amp; domains">
-          <span class="nav-dot" data-health="tunnel"></span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 010 18a15 15 0 010-18z"/></svg>
-          <span class="label">Tunnel &amp; domains</span>
+        <button class="nav-item" data-tab="players" title="Players">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0"/><path d="M16 4.6a3.5 3.5 0 010 6.8M18 14.2a6.5 6.5 0 013.5 5.8"/></svg>
+          <span class="label">Players</span>
         </button>
       </div>
       <div class="nav-row">
-        <button class="nav-item" data-tab="tailscale" title="Tailscale">
-          <span class="nav-dot" data-health="tailscale"></span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7.3 11l9.4-4.9M7.3 13l9.4 4.9M19 7.5v9"/></svg>
-          <span class="label">Tailscale</span>
+        <button class="nav-item" data-tab="worlds" title="Worlds">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 010 18a15 15 0 010-18z"/></svg>
+          <span class="label">Worlds</span>
+        </button>
+      </div>
+      <div class="nav-row">
+        <button class="nav-item" data-tab="settings" title="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+          <span class="label">Settings</span>
+        </button>
+      </div>
+      <div class="nav-row">
+        <button class="nav-item" data-tab="log" title="Log">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg>
+          <span class="label">Log</span>
+        </button>
+      </div>
+      <div class="nav-row">
+        <button class="nav-item" data-tab="updates" title="Updates">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+          <span class="label">Updates</span>
+        </button>
+      </div>
+
+      <p class="nav-group-title">Panel</p>
+      <div class="nav-row">
+        <button class="nav-item" data-tab="backups" title="Backups">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v12a1 1 0 01-1 1H4a1 1 0 01-1-1zM3 7l2-3h14l2 3M12 10v6M9 13l3 3 3-3"/></svg>
+          <span class="label">Backups</span>
+        </button>
+      </div>
+      <div class="nav-row">
+        <button class="nav-item" data-tab="machine" title="This machine">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+          <span class="label">This machine</span>
+        </button>
+      </div>
+      <div class="nav-row">
+        <button class="nav-item" data-tab="global" title="Panel settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5v.2a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.6 1.7 1.7 0 00-1.9.4l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1A1.7 1.7 0 004.7 9a1.7 1.7 0 00-.4-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+          <span class="label">Panel settings</span>
         </button>
       </div>
 
@@ -147,7 +140,7 @@
 
     <div class="sidebar-foot">
       <span id="auth-note" class="badge local" hidden
-            title="No admin password is set, so anyone who can reach this port has full control of this machine's Docker daemon. Set one under Global settings.">no password</span>
+            title="No admin password is set, so anyone who can reach this port has full control of this machine's Docker daemon. Set one under Panel settings.">no password</span>
       <span id="version-badge" class="badge">–</span>
       <button id="logout" class="ghost" hidden>Sign out</button>
     </div>
@@ -160,7 +153,7 @@
       <button id="sidebar-open" class="icon-button" aria-label="Open menu" title="Menu">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
       </button>
-      <h1 id="page-title">Overview</h1>
+      <h1 id="page-title">Server</h1>
 
       <!-- The System screens. They used to be a sidebar group, which meant
            going back to the menu to look at a log or check what is building;
@@ -175,14 +168,6 @@
           <span class="nav-count" id="queue-count" hidden>0</span>
           <span class="sys-label">Update Queue</span>
         </button>
-        <button type="button" class="sys-item" data-tab="backups" title="Backups" aria-label="Backups">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v12a1 1 0 01-1 1H4a1 1 0 01-1-1zM3 7l2-3h14l2 3M12 10v6M9 13l3 3 3-3"/></svg>
-          <span class="sys-label">Backups</span>
-        </button>
-        <button type="button" class="sys-item" data-tab="global" title="Global settings" aria-label="Global settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5v.2a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.6 1.7 1.7 0 00-1.9.4l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1A1.7 1.7 0 004.7 9a1.7 1.7 0 00-.4-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
-          <span class="sys-label">Global settings</span>
-        </button>
       </nav>
     </header>
 
@@ -191,18 +176,436 @@
 
     <main>
 
-    <!-- -------------------------------------------------------- overview -->
+
+    <!-- --------------------------------------------------------- minecraft -->
+    <!-- The server: whether it runs, how to join, who is on. -->
+    <section id="tab-server" class="tab active" data-unit="minecraft">
+      <div class="grid">
+        <article class="card">
+          <div class="toggle-row">
+            <div class="toggle-text">
+              <strong>Run Minecraft</strong>
+              <span class="muted">One world for Java and Bedrock players together.</span>
+            </div>
+            <span id="minecraft-state" class="tag">off</span>
+          </div>
+          <div id="minecraft-notice" class="verdict" hidden></div>
+          <p class="error" id="minecraft-error" hidden></p>
+
+          <div class="node-section">
+            <h3>How to join</h3>
+            <div id="minecraft-link" class="verdict" hidden></div>
+            <div id="mc-join" class="mc-join" hidden>
+              <div class="mc-join-row">
+                <span class="mc-edition">Java Edition</span>
+                <span class="muted">PC, Mac and Linux. Multiplayer → Add Server → Server Address:</span>
+                <code id="mc-join-java">–</code>
+              </div>
+              <div class="mc-join-row">
+                <span class="mc-edition">Bedrock Edition</span>
+                <span class="muted">Phones, tablets, Windows and consoles. Play → Servers → Add Server:</span>
+                <code id="mc-join-bedrock">–</code>
+              </div>
+            </div>
+            <div id="mc-join-ts" class="mc-join" hidden>
+              <div class="mc-join-row">
+                <span class="mc-edition">Over Tailscale</span>
+                <span class="muted">For friends signed in to your tailnet. No port forwarding needed. Java:</span>
+                <code id="mc-join-ts-java">–</code>
+              </div>
+              <div class="mc-join-row">
+                <span class="mc-edition"></span>
+                <span class="muted">Bedrock on a phone or PC with Tailscale (consoles cannot run it):</span>
+                <code id="mc-join-ts-bedrock">–</code>
+              </div>
+            </div>
+            <p class="hint">
+              Xbox, PlayStation and Switch have no Add Server button. They join
+              through the Friends tab instead; see the card below.
+            </p>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3>Players online <span id="mc-online-count" class="tag">–</span></h3>
+          <div id="mc-online" class="media-list"><p class="muted">The server is not running.</p></div>
+          <p class="hint">Bedrock players appear with a dot in front of their name. That is how the Java side of the server tells them apart.</p>
+        </article>
+
+        <article class="card span2" id="mc-consoles-card">
+          <h3>Xbox, PlayStation and Switch <span id="mc-consoles-tag" class="tag">off</span></h3>
+          <div id="mc-consoles-body"></div>
+          <div class="row mc-consoles-actions" id="mc-consoles-actions" hidden>
+            <button type="button" class="ghost" id="mc-consoles-check">Check now</button>
+            <button type="button" class="ghost" id="mc-consoles-retry" hidden>Try again</button>
+            <button type="button" class="ghost" id="mc-consoles-reset" hidden>Use a different account</button>
+            <span class="muted" id="mc-consoles-checked"></span>
+          </div>
+        </article>
+
+        <article class="card span2">
+          <h3>Playing from outside your home</h3>
+          <p class="muted">
+            Anyone on your home network can join with the addresses above.
+            Friends elsewhere need your router to let the game through.
+          </p>
+          <ol class="steps">
+            <li>Open your router's settings page (often <code>192.168.1.1</code> or <code>192.168.0.1</code>) and find <em>Port forwarding</em>.</li>
+            <li>Forward <strong>TCP <span id="mc-fwd-java">25565</span></strong> (Java) and <strong>UDP <span id="mc-fwd-bedrock">19132</span></strong> (Bedrock) to <code id="mc-fwd-host">this machine</code>.</li>
+            <li>Give friends your public address with those ports. It changes now and then unless your internet provider gives you a fixed one.</li>
+          </ol>
+          <div class="row">
+            <button type="button" id="mc-public-ip" class="ghost">Show my public address</button>
+            <code id="mc-public-ip-value" hidden></code>
+          </div>
+          <p class="hint">
+            Forwarding a port puts the server on the internet. Turn on
+            <strong>Only listed players can join</strong> under Players first,
+            so strangers who scan for Minecraft servers cannot just walk in.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section id="tab-players" class="tab" data-unit="minecraft">
+      <div id="mc-players-note" class="verdict" hidden></div>
+      <div class="grid">
+        <article class="card span2">
+          <h3>Who can join</h3>
+          <label class="check"><input type="checkbox" id="mc-wl-on"> Only players on this list can join</label>
+          <p class="hint" id="mc-wl-hint">Off: anyone who knows the address can join. On: everyone else is turned away at the door.</p>
+          <div id="mc-wl-list" class="media-list"></div>
+          <div class="row mc-add">
+            <select id="mc-wl-platform" class="inline-select" aria-label="Edition">
+              <option value="java">Java</option>
+              <option value="bedrock">Bedrock</option>
+            </select>
+            <input id="mc-wl-name" autocomplete="off" placeholder="Player name or gamertag" aria-label="Player name">
+            <button type="button" id="mc-wl-add" class="primary">Add to list</button>
+          </div>
+          <p class="hint">
+            Java players by the name in their launcher; Bedrock players by
+            their Xbox gamertag, without the #1234 on the end. The panel looks
+            each one up so the server knows exactly who they are, even before
+            they have ever joined.
+          </p>
+        </article>
+
+        <article class="card">
+          <h3>Operators</h3>
+          <p class="muted">Operators can use every command in the game: change the time, teleport, give items, ban people.</p>
+          <div id="mc-ops-list" class="media-list"></div>
+          <div class="row mc-add">
+            <select id="mc-ops-platform" class="inline-select" aria-label="Edition">
+              <option value="java">Java</option>
+              <option value="bedrock">Bedrock</option>
+            </select>
+            <input id="mc-ops-name" autocomplete="off" placeholder="Player name" aria-label="Operator name">
+            <button type="button" id="mc-ops-add" class="ghost">Make operator</button>
+          </div>
+          <p class="hint">While the server runs, a Bedrock player has to have joined once before they can be made an operator.</p>
+        </article>
+
+        <article class="card">
+          <h3>Banned</h3>
+          <p class="muted">Banned players cannot join, whether or not they are on the list.</p>
+          <div id="mc-bans-list" class="media-list"></div>
+          <div class="row mc-add">
+            <select id="mc-ban-platform" class="inline-select" aria-label="Edition">
+              <option value="java">Java</option>
+              <option value="bedrock">Bedrock</option>
+            </select>
+            <input id="mc-ban-name" autocomplete="off" placeholder="Player name" aria-label="Player to ban">
+          </div>
+          <div class="row mc-add">
+            <input id="mc-ban-reason" autocomplete="off" placeholder="Reason (optional, they see this)" aria-label="Ban reason">
+            <button type="button" id="mc-ban-add" class="ghost danger">Ban</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="tab-worlds" class="tab" data-unit="minecraft">
+      <div class="grid">
+        <article class="card span2">
+          <h3>Worlds on this server</h3>
+          <p class="muted">
+            The server plays one world at a time. Switching restarts it, and the
+            world you leave is saved and stays here, ready to switch back to.
+          </p>
+          <div id="mc-worlds-note" class="verdict" hidden></div>
+          <div id="mc-worlds-list" class="media-list"><p class="muted">Loading…</p></div>
+          <p class="hint">
+            The allow list, operators and bans belong to the server, so they
+            carry over. So do the settings, including game mode and difficulty.
+            Each player's inventory and position belong to the world.
+          </p>
+        </article>
+
+        <article class="card">
+          <h3>Upload a world</h3>
+          <p class="muted">From the computer or phone you are reading this on, as a <code>.zip</code> or <code>.tar.gz</code> of the world folder.</p>
+          <input type="file" id="mc-world-file" accept=".zip,.tar.gz,.tgz,.mcworld" aria-label="World file">
+          <div class="row">
+            <button type="button" id="mc-world-upload" class="primary">Upload</button>
+          </div>
+          <div id="mc-world-progress" class="meter-row" hidden>
+            <span class="meter-pct" id="mc-world-pct">0%</span>
+            <div class="meter"><span class="meter-fill" id="mc-world-bar"></span></div>
+          </div>
+          <p class="hint">
+            On a PC, Java Edition worlds are in <code>%appdata%\.minecraft\saves</code>.
+            Right-click a world's folder and compress it.
+          </p>
+        </article>
+
+        <article class="card">
+          <h3>Add from this machine</h3>
+          <p class="muted">A world folder or archive already on this computer, including on a plugged-in drive. It is copied, and the original is left alone.</p>
+          <input id="mc-world-path" autocomplete="off" spellcheck="false" placeholder="/home/you/.minecraft/saves/My World" aria-label="Path to a world">
+          <div class="row">
+            <button type="button" id="mc-world-add" class="primary">Add world</button>
+          </div>
+          <p class="hint">The path as this machine sees it, not as another computer sees it over the network.</p>
+        </article>
+
+        <article class="card span2">
+          <h3>Before you switch</h3>
+          <ul class="steps">
+            <li><strong>Java worlds only.</strong> Bedrock players join them through Geyser. A Bedrock world (<code>.mcworld</code>) has to be converted first; <a href="https://www.chunker.app" target="_blank" rel="noreferrer noopener">Chunker ↗</a> does that.</li>
+            <li><strong>Upgrading is one way.</strong> A world from an older Minecraft is upgraded when the server opens it, and then cannot go back. Keep your original copy.</li>
+            <li><strong>Check all three dimensions</strong> the first time you play an old world, especially one from an older Paper or Spigot server, which kept its Nether and End in separate folders.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section id="tab-settings" class="tab" data-unit="minecraft">
+      <div class="grid">
+        <article class="card span2">
+          <h3>Apply</h3>
+          <p class="muted">
+            The server reads the settings below when it starts. If it is running, applying
+            restarts it, which disconnects everyone for about a minute. The world is kept.
+          </p>
+          <div class="row">
+            <button type="button" id="minecraft-save" class="primary">Apply settings</button>
+            <button type="button" id="minecraft-revert" class="ghost" hidden>Discard changes</button>
+            <button type="button" class="ghost" data-app-action="minecraft/restart">Restart</button>
+          </div>
+        </article>
+
+        <div class="col">
+          <article class="card">
+            <h3>Minecraft's licence</h3>
+            <p class="muted">
+              Mojang only lets a server run once whoever runs it has agreed to the
+              <a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noreferrer noopener">Minecraft End User Licence Agreement ↗</a>.
+              Read it, and tick the box if you agree. The server will not start until you do.
+            </p>
+            <label class="check"><input type="checkbox" id="mc-eula"> I have read and agree to the Minecraft EULA</label>
+          </article>
+          <article class="card">
+            <h3>Server</h3>
+            <label>Message in the server list
+              <input id="mc-motd" maxlength="59" autocomplete="off">
+            </label>
+            <label class="inline">Minecraft version
+              <input id="mc-version" autocomplete="off" placeholder="LATEST">
+            </label>
+            <label class="inline">Memory
+              <select id="mc-memory">
+                <option value="1G">1 GB (one or two players)</option>
+                <option value="2G">2 GB (a few friends)</option>
+                <option value="3G">3 GB</option>
+                <option value="4G">4 GB (a busy server)</option>
+                <option value="6G">6 GB</option>
+                <option value="8G">8 GB</option>
+                <option value="12G">12 GB</option>
+                <option value="16G">16 GB</option>
+              </select>
+            </label>
+            <label class="check"><input type="checkbox" id="mc-online-mode"> Java players must own the game (online mode)</label>
+            <p class="hint">
+              <code>LATEST</code> moves to each new release, which is what keeps
+              Bedrock players able to join. Pin a number like <code>1.21.4</code>
+              to stay put, but Bedrock may stop working until you move on.
+              Worlds only upgrade: going back to an older version is not possible.
+            </p>
+            <p class="hint">
+              Leave online mode on. Off lets anyone join with any name,
+              including yours. Bedrock players sign in with Xbox either way.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Network</h3>
+            <label class="inline">Java port (TCP) <input type="number" id="mc-java-port" min="1024" max="65535"></label>
+            <label class="inline">Bedrock port (UDP) <input type="number" id="mc-bedrock-port" min="1024" max="65535"></label>
+            <p class="hint">25565 and 19132 are what the games assume when no port is typed. Change them only if something else needs those numbers.</p>
+          </article>
+        </div>
+
+        <div class="col">
+          <article class="card">
+            <h3>Gameplay</h3>
+            <label class="inline">Game mode
+              <select id="mc-gamemode">
+                <option value="survival">Survival</option>
+                <option value="creative">Creative</option>
+                <option value="adventure">Adventure</option>
+                <option value="spectator">Spectator</option>
+              </select>
+            </label>
+            <label class="inline">Difficulty
+              <select id="mc-difficulty">
+                <option value="peaceful">Peaceful (no monsters)</option>
+                <option value="easy">Easy</option>
+                <option value="normal">Normal</option>
+                <option value="hard">Hard</option>
+              </select>
+            </label>
+            <label class="inline">Max players <input type="number" id="mc-max-players" min="1" max="200"></label>
+            <label class="check"><input type="checkbox" id="mc-pvp"> Players can hurt each other (PvP)</label>
+            <label class="check"><input type="checkbox" id="mc-hardcore"> Hardcore: one life, then spectator</label>
+            <label class="check"><input type="checkbox" id="mc-force-gamemode"> Put everyone in this game mode when they join</label>
+            <label class="check"><input type="checkbox" id="mc-allow-nether"> The Nether is open</label>
+            <label class="check"><input type="checkbox" id="mc-allow-flight"> Allow flying in survival (needed by some mods; otherwise flying gets you kicked)</label>
+            <label class="check"><input type="checkbox" id="mc-command-blocks"> Command blocks work</label>
+          </article>
+          <article class="card">
+            <h3>World</h3>
+            <label class="inline">View distance <input type="number" id="mc-view-distance" min="3" max="32"></label>
+            <label class="inline">Simulation distance <input type="number" id="mc-sim-distance" min="3" max="32"></label>
+            <label class="inline">Spawn protection <input type="number" id="mc-spawn-protection" min="0" max="256"></label>
+            <p class="hint">
+              Distances are in chunks of 16 blocks. Lower is lighter on this
+              machine. Spawn protection is how far around spawn only operators
+              can build, and 0 turns it off.
+            </p>
+            <label class="inline">Seed <input id="mc-seed" autocomplete="off" placeholder="random"></label>
+            <label class="inline">World type
+              <select id="mc-level-type">
+                <option value="minecraft:normal">Normal</option>
+                <option value="minecraft:flat">Superflat</option>
+                <option value="minecraft:large_biomes">Large biomes</option>
+                <option value="minecraft:amplified">Amplified</option>
+              </select>
+            </label>
+            <p class="hint">Seed and world type are only used when the world is first made. To start a fresh world, uninstall Minecraft under Panel settings without keeping the data, and install again.</p>
+          </article>
+        </div>
+
+        <article class="card span2">
+          <h3>Console players</h3>
+          <label class="check"><input type="checkbox" id="mc-consoles"> Let Xbox, PlayStation and Switch players join</label>
+          <p class="muted">
+            Consoles cannot type in a server address. With this on, the server
+            signs in to a Microsoft account of its own and shows up in
+            Minecraft's <strong>Friends</strong> tab for anyone who adds that
+            account as a friend. It uses
+            <a href="https://github.com/MCXboxBroadcast/Broadcaster" target="_blank" rel="noreferrer noopener">MCXboxBroadcast ↗</a>,
+            fetched fresh each time the server starts.
+          </p>
+          <p class="hint">
+            <strong>Use a spare Microsoft account, not your own.</strong> The
+            project imitates parts of a game client, which Microsoft may treat
+            as against its terms, and the account is shown to every player
+            who adds it. A free new account from
+            <a href="https://signup.live.com" target="_blank" rel="noreferrer noopener">signup.live.com ↗</a>
+            is fine and does not need to own Minecraft, but it does need an
+            Xbox profile: sign in to
+            <a href="https://www.xbox.com" target="_blank" rel="noreferrer noopener">xbox.com ↗</a>
+            with it once and pick a gamertag before using it here.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section id="tab-log" class="tab" data-unit="minecraft">
+      <div class="grid">
+        <article class="card span2">
+          <h3>Log</h3>
+          <pre id="mc-log" class="logview mc-log">The server is not running.</pre>
+          <form class="row" id="mc-command-form">
+            <input id="mc-command" autocomplete="off" spellcheck="false" placeholder="A command, like: time set day" aria-label="Server command">
+            <button type="submit" class="primary">Send</button>
+          </form>
+          <pre id="mc-command-out" class="mc-command-out" hidden></pre>
+          <div class="row">
+            <button type="button" class="ghost mini" data-mc-command="save-all">Save the world</button>
+            <button type="button" class="ghost mini" data-mc-command="time set day">Make it day</button>
+            <button type="button" class="ghost mini" data-mc-command="weather clear">Clear weather</button>
+            <button type="button" class="ghost mini" data-mc-command="say The server restarts in a minute.">Warn of a restart</button>
+          </div>
+          <p class="hint">Commands run as the server itself, with full permissions. No leading slash needed.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- The server image and the panel itself. -->
+    <section id="tab-updates" class="tab">
+      <div class="grid">
+        <article class="card span2">
+          <h3>The Minecraft server</h3>
+          <p class="muted">
+            There are two parts. The <code>itzg/minecraft-server</code> image is
+            the container and its Java runtime, and it is checked here against
+            Docker Hub. The game itself (Paper) and the Bedrock bridge (Geyser
+            and Floodgate) are downloaded fresh each time the server starts, so
+            a <strong>Restart</strong> is what brings those up to date.
+          </p>
+          <div id="minecraft-build" class="verdict"></div>
+          <div class="row">
+            <button type="button" id="minecraft-check" class="ghost">Check for update</button>
+            <button type="button" id="minecraft-update" class="primary" disabled>Update the image</button>
+            <button type="button" class="ghost" data-app-action="minecraft/restart">Restart for the newest Paper and Geyser</button>
+          </div>
+          <p class="status-line" id="minecraft-check-status"><span class="status-dot"></span><span class="status-body"><span class="status-head">Checked against Docker Hub every hour. Check for update asks right now.</span></span></p>
+          <p class="hint">When Bedrock players suddenly cannot join, it is usually because their game updated before Geyser did. A restart a day or two later fixes it.</p>
+        </article>
+
+        <article class="card span2">
+          <h3>Update the control panel</h3>
+          <p class="muted">
+            This updates the panel itself. It downloads the latest files,
+            rebuilds the panel image and restarts it. Your settings and your
+            worlds are untouched, and the server keeps running throughout.
+          </p>
+          <dl class="kv">
+            <div><dt>Installed</dt><dd id="global-panel-version">–</dd></div>
+            <div><dt>Install directory</dt><dd id="global-stack-dir">–</dd></div>
+          </dl>
+          <label class="inline">Source
+            <input id="global-repo" value="Shudan10/Home" size="30">
+          </label>
+          <label class="inline">Branch or tag
+            <input id="global-ref" value="main" size="16">
+          </label>
+          <div class="row">
+            <button id="global-check-btn" class="ghost">Check for update</button>
+            <button id="global-update-btn" class="primary">Update the panel</button>
+          </div>
+          <p class="status-line" id="global-check-status"><span class="status-dot"></span><span class="status-body"><span class="status-head">Checked against GitHub every hour. Check for update asks right now.</span></span></p>
+          <p class="hint">
+            The panel goes offline for a minute or two while it rebuilds. This
+            page will say so and come back on its own.
+          </p>
+          <div id="global-update-result" class="verdict" hidden></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------- machine -->
     <!--
-      The landing page is about the machine rather than any one app: a home
-      server has no single number worth putting in the middle of a screen, and
-      the thing that actually goes wrong is the disk filling up.
+      The machine the server runs on: the thing that actually goes wrong is
+      the disk filling up.
     -->
-    <section id="tab-overview" class="tab active">
+    <section id="tab-machine" class="tab">
       <div class="grid">
 
         <article class="card">
           <h3>Storage</h3>
-          <p class="muted">The disk your apps write to. Nextcloud fills this one.</p>
+          <p class="muted">The disk the server and the panel write to.</p>
           <div class="meter-row">
             <span class="meter-pct" id="ov-disk-pct">–</span>
             <div class="meter"><span class="meter-fill" id="ov-disk-bar"></span></div>
@@ -242,7 +645,7 @@
             <div class="svc-filters" id="svc-filters"><span class="muted">Reading the stack…</span></div>
           </div>
           <div class="services-grid compact" id="ov-services" hidden></div>
-          <p class="hint" id="ov-services-hint" hidden>Not installed is not a fault: each app is switched on from its own tab.</p>
+          <p class="hint" id="ov-services-hint" hidden>Not installed is not a fault: Minecraft is installed from the Server page.</p>
         </article>
 
         <article class="card span2">
@@ -265,1353 +668,6 @@
       </div>
     </section>
 
-    <!-- ------------------------------------------------------- nextcloud -->
-    <section id="tab-nextcloud" class="tab">
-      <nav class="subnav" aria-label="Nextcloud">
-        <button class="subtab-btn active" data-subtab="nextcloud-overview">Overview</button>
-        <button class="subtab-btn" data-subtab="nextcloud-settings">Settings</button>
-        <button class="subtab-btn" data-subtab="nextcloud-updates">Updates</button>
-        <button class="subtab-btn" data-subtab="nextcloud-uninstall">Uninstall</button>
-      </nav>
-
-      <div id="sub-nextcloud-overview" class="subtab active">
-        <div class="grid">
-          <!-- Left: running it, and getting into it. -->
-          <article class="card">
-            <div class="toggle-row">
-              <div class="toggle-text">
-                <strong>Run Nextcloud</strong>
-                <span class="muted">Starts Nextcloud with its database, cache and preview generator.</span>
-              </div>
-              <span id="nextcloud-state" class="tag">off</span>
-            </div>
-            <div id="nextcloud-notice" class="verdict" hidden></div>
-            <p class="error" id="nextcloud-error" hidden></p>
-
-            <div class="node-section" id="nextcloud-webdav-card" hidden>
-              <h3>Open it in a file manager</h3>
-              <div id="nextcloud-webdav" class="media-list"></div>
-              <p class="hint">
-                Copy one of these with its button, paste it into your file
-                manager's &ldquo;Connect to server&rdquo; box, and sign in with your
-                Nextcloud username. The files appear as a drive &mdash; there is no
-                second copy, so saving writes straight back to the server.
-              </p>
-              <p class="hint">
-                If two-step login is on for your account, your normal password will not
-                work here. Use an app password instead: in Nextcloud, open
-                <strong>Settings &rarr; Security &rarr; Devices &amp; sessions</strong>
-                and create one.
-              </p>
-            </div>
-
-            <div class="node-section" id="nextcloud-open-card">
-              <h3>Open it</h3>
-              <div id="nextcloud-link" class="verdict" hidden></div>
-              <p class="hint">
-                Sign in as the admin user with the password generated when it was
-                installed. Both are on the Settings tab, where you can also change
-                the password.
-              </p>
-            </div>
-          </article>
-
-          <!-- Right: what it is, for anyone who has not switched it on yet. -->
-          <article class="card">
-            <h3>Nextcloud</h3>
-            <p class="muted">
-              Your own cloud for files, photos, calendars and contacts, running on
-              this machine and nobody else's. Video thumbnails and iPhone HEIC
-              previews are already set up for you.
-            </p>
-            <p class="hint">
-              It runs with its own database and cache, and stays off until you
-              switch it on. Nothing else in this stack depends on it.
-            </p>
-          </article>
-        </div>
-      </div>
-
-      <div id="sub-nextcloud-settings" class="subtab">
-        <div class="grid">
-          <article class="card span2">
-            <h3>Apply</h3>
-            <p class="muted">Changes here restart Nextcloud.</p>
-            <div class="row">
-              <button type="button" id="nextcloud-save" class="primary">Apply settings</button>
-              <!-- Shown while the settings below have been changed and not applied.
-                   Until then a reload leaves the fields alone rather than writing the
-                   saved values back over the edits; this is the way to ask for them. -->
-              <button type="button" id="nextcloud-revert" class="ghost" hidden>Discard changes</button>
-              <button type="button" class="ghost" data-app-action="nextcloud/restart">Restart</button>
-            </div>
-          </article>
-
-          <article class="card">
-            <h3>Access</h3>
-            <label class="check"><input type="checkbox" id="nextcloud-pub-web"> Publish on the host</label>
-            <label class="inline">Port <input type="number" id="nextcloud-port" min="1024" max="65535"></label>
-            <label class="inline">Admin user <input id="nextcloud-user"></label>
-            <label>Trusted domains
-              <input id="nextcloud-domains" placeholder="localhost cloud.example.com">
-            </label>
-            <p class="hint">
-              Nextcloud turns away requests for names it has not been told about.
-              Publishing it on your domain from Tunnel &amp; domains adds that name here
-              for you; this is where to add any others, separated by spaces.
-            </p>
-          </article>
-
-          <article class="card">
-            <h3>Admin password</h3>
-            <p class="muted">
-              Generated when Nextcloud was installed. This is the password for the
-              admin user above, and the panel is the only place it is shown.
-            </p>
-            <div class="row">
-              <input id="nextcloud-pass" type="password" size="26" readonly>
-              <button type="button" id="nextcloud-pass-show" class="ghost">Show</button>
-              <button type="button" id="nextcloud-pass-copy" class="ghost">Copy</button>
-            </div>
-            <label class="stack">Change it
-              <span class="row">
-                <input id="nextcloud-pass-new" type="password" size="26" placeholder="at least 10 characters">
-                <button type="button" id="nextcloud-pass-save" class="primary">Set new password</button>
-              </span>
-            </label>
-            <p class="hint">
-              This changes it inside Nextcloud straight away and remembers the new
-              one here. Anyone already signed in stays signed in.
-            </p>
-          </article>
-
-          <article class="card span2">
-            <h3>Shared folders</h3>
-            <p class="muted">
-              Folders already on this machine, shown inside Nextcloud where
-              they are. Nothing is copied &mdash; the same files appear in
-              Nextcloud, in Jellyfin, and on the disk.
-            </p>
-            <div id="nextcloud-shared-list" class="media-list"></div>
-            <div class="row">
-              <input id="nextcloud-shared-new" size="40" placeholder="/home/you/Media" autocomplete="off">
-              <button type="button" id="nextcloud-shared-add" class="ghost">Share folder</button>
-            </div>
-            <p class="hint">
-              The path as <strong>this machine</strong> sees it. Each appears
-              in Nextcloud named after its last folder. Use this instead of
-              pointing the desktop sync client at a folder on this same
-              machine &mdash; syncing would store everything twice on one disk.
-            </p>
-          </article>
-        </div>
-      </div>
-
-      <div id="sub-nextcloud-updates" class="subtab">
-        <div class="grid">
-          <article class="card span2">
-            <h3>Updates</h3>
-            <p class="muted">
-              Nextcloud is built here from the official <code>nextcloud:stable</code>
-              image with ffmpeg added for video thumbnails. Updating pulls the
-              newest stable image and rebuilds on top of it. Your files and
-              database live on their own volumes, so a rebuild leaves them alone.
-            </p>
-            <div id="nextcloud-build" class="verdict"></div>
-            <div class="row">
-              <button type="button" id="nextcloud-check" class="ghost">Check for update</button>
-              <button type="button" id="nextcloud-update" class="primary" disabled>Update Nextcloud</button>
-            </div>
-            <p class="status-line" id="nextcloud-check-status"><span class="status-dot"></span><span class="status-body"><span class="status-head">Checked against Docker Hub every hour. Check for update asks right now.</span></span></p>
-            <p class="hint">
-              Nextcloud upgrades its own database schema on first start after an
-              image change, so give it a minute before signing in. It is worth
-              taking a copy of anything irreplaceable first.
-            </p>
-          </article>
-        </div>
-      </div>
-
-      <div id="sub-nextcloud-uninstall" class="subtab">
-        <div class="grid">
-          <article class="card span2 uninstall-card" data-uninstall="nextcloud"></article>
-        </div>
-      </div>
-
-    </section>
-
-    <!-- -------------------------------------------------------- jellyfin -->
-    <section id="tab-jellyfin" class="tab">
-      <nav class="subnav" aria-label="Jellyfin">
-        <button class="subtab-btn active" data-subtab="jellyfin-overview">Overview</button>
-        <button class="subtab-btn" data-subtab="jellyfin-settings">Settings</button>
-        <button class="subtab-btn" data-subtab="jellyfin-updates">Updates</button>
-        <button class="subtab-btn" data-subtab="jellyfin-uninstall">Uninstall</button>
-      </nav>
-
-      <div id="sub-jellyfin-overview" class="subtab active">
-        <div class="grid">
-          <article class="card">
-            <div class="toggle-row">
-              <div class="toggle-text">
-                <strong>Run Jellyfin</strong>
-                <span class="muted">Streams your films, TV and music to anything with a screen.</span>
-              </div>
-              <span id="jellyfin-state" class="tag">off</span>
-            </div>
-            <div id="jellyfin-notice" class="verdict" hidden></div>
-            <p class="error" id="jellyfin-error" hidden></p>
-
-            <div class="node-section">
-              <h3>Open it</h3>
-              <div id="jellyfin-link" class="verdict" hidden></div>
-              <p class="hint">
-                The first time you open it, Jellyfin walks you through making an
-                account and adding your libraries. Your media folders appear in
-                its file picker under <code>/media</code>.
-              </p>
-            </div>
-          </article>
-
-          <article class="card">
-            <h3>Jellyfin</h3>
-            <p class="muted">
-              Your own media server: point it at folders of films, TV, music and
-              photos and it fetches artwork and descriptions, remembers where you
-              got to, and streams to phones, tablets, browsers, smart TVs, Roku,
-              Fire TV and Kodi.
-            </p>
-            <p class="hint">
-              Free and entirely self-hosted, with no account and nothing phoning
-              home. Your media stays where it is on your disk and is only ever
-              mounted read-only, so nothing here can alter or delete it.
-            </p>
-          </article>
-        </div>
-      </div>
-
-      <div id="sub-jellyfin-settings" class="subtab">
-        <div class="grid">
-          <article class="card span2">
-            <h3>Apply</h3>
-            <p class="muted">Changes here recreate the Jellyfin container. Your libraries and watch history are kept.</p>
-            <div class="row">
-              <button type="button" id="jellyfin-save" class="primary">Apply settings</button>
-              <button type="button" id="jellyfin-revert" class="ghost" hidden>Discard changes</button>
-              <button type="button" class="ghost" data-app-action="jellyfin/restart">Restart</button>
-            </div>
-          </article>
-
-          <article class="card span2">
-            <h3>Media folders</h3>
-            <p class="muted">
-              The folders on this machine that hold your media, as full paths.
-              Each appears inside Jellyfin under <code>/media</code>, named after
-              the folder, and each is mounted read-only.
-            </p>
-            <div id="jellyfin-media-list" class="media-list"></div>
-            <div class="row">
-              <input id="jellyfin-media-new" size="40" placeholder="/srv/media/Films" autocomplete="off">
-              <button type="button" id="jellyfin-media-add" class="ghost">Add folder</button>
-            </div>
-            <p class="hint">
-              This is the path as <strong>this machine</strong> sees it, not as
-              another computer sees it over the network. The panel checks each
-              folder exists before saving, because Docker's own response to a
-              path that is not there is to create an empty one and mount that.
-            </p>
-          </article>
-
-          <article class="card">
-            <h3>Access</h3>
-            <label class="check"><input type="checkbox" id="jellyfin-pub-web"> Publish on the host</label>
-            <label class="inline">Port <input type="number" id="jellyfin-port" min="1024" max="65535"></label>
-            <p class="hint">
-              Publishing puts Jellyfin on this machine's address so anything on
-              your network can reach it. Leave it off if you would rather it
-              were only reachable through your domain, under Tunnel &amp; domains.
-            </p>
-          </article>
-
-          <article class="card">
-            <h3>Hardware transcoding</h3>
-            <p class="muted">
-              When a device cannot play a file as it is, Jellyfin converts it on
-              the fly. That is expensive on the processor, and a graphics chip
-              does it far better.
-            </p>
-            <label class="check"><input type="checkbox" id="jellyfin-hwaccel"> Give Jellyfin access to this machine's GPU</label>
-            <div id="jellyfin-hwaccel-note" class="verdict" hidden></div>
-            <p class="hint">
-              This passes <code>/dev/dri</code> through to the container. It has
-              to exist on this machine, so the panel checks before saving. You
-              still have to switch the method on inside Jellyfin, under
-              Dashboard → Playback → Transcoding.
-            </p>
-          </article>
-        </div>
-      </div>
-
-      <div id="sub-jellyfin-updates" class="subtab">
-        <div class="grid">
-          <article class="card span2">
-            <h3>Updates</h3>
-            <p class="muted">
-              Jellyfin is the official <code>jellyfin/jellyfin</code> image rather
-              than something built here, so updating means fetching a newer one.
-              Your libraries, accounts and watch history live on their own volume
-              and are kept.
-            </p>
-            <div id="jellyfin-build" class="verdict"></div>
-            <div class="row">
-              <button type="button" id="jellyfin-check" class="ghost">Check for update</button>
-              <button type="button" id="jellyfin-update" class="primary" disabled>Update Jellyfin</button>
-            </div>
-            <p class="status-line" id="jellyfin-check-status"><span class="status-dot"></span><span class="status-body"><span class="status-head">Checked against Docker Hub every hour. Check for update asks right now.</span></span></p>
-            <p class="hint">
-              Jellyfin migrates its own database on the first start after an
-              update, so give it a minute before expecting the web page to load.
-            </p>
-          </article>
-        </div>
-      </div>
-
-      <div id="sub-jellyfin-uninstall" class="subtab">
-        <div class="grid">
-          <article class="card span2 uninstall-card" data-uninstall="jellyfin"></article>
-        </div>
-      </div>
-
-    </section>
-
-    <!-- ------------------------------------------------------- meal plan -->
-    <section id="tab-mealplan" class="tab">
-      <nav class="subnav" aria-label="Family Hub">
-        <button class="subtab-btn active" data-subtab="mealplan-overview">Overview</button>
-        <button class="subtab-btn" data-subtab="mealplan-settings">Settings</button>
-        <button class="subtab-btn" data-subtab="mealplan-updates">Updates</button>
-        <button class="subtab-btn" data-subtab="mealplan-uninstall">Uninstall</button>
-      </nav>
-
-      <div id="sub-mealplan-overview" class="subtab active">
-        <div class="grid">
-          <article class="card">
-            <div class="toggle-row">
-              <div class="toggle-text">
-                <strong>Run Family Hub</strong>
-                <span class="muted">What the family is eating this week.</span>
-              </div>
-              <span id="mealplan-state" class="tag">off</span>
-            </div>
-            <div id="mealplan-notice" class="verdict" hidden></div>
-            <p class="error" id="mealplan-error" hidden></p>
-
-            <div class="node-section">
-              <h3>Open it</h3>
-              <div id="mealplan-link" class="verdict" hidden></div>
-              <p class="hint">
-                On a phone, open it and use Add to Home Screen &mdash; it is built
-                to be used that way, and gets its own icon with no browser
-                chrome around it.
-              </p>
-            </div>
-          </article>
-
-          <article class="card">
-            <h3>Family Hub</h3>
-            <p class="muted">
-              A family board for the kitchen iPad: today at a glance, a shared
-              calendar with a colour for each person, a chore chart, the weather,
-              and the meal planner with its shopping list. iPhones can show the
-              calendar through a link made in its own Settings.
-            </p>
-            <p class="hint">
-              It has its own family password, set under Settings, which is not
-              the password for this panel. That is deliberate: this panel holds
-              the Docker socket, and the dinner list is the one thing handed out
-              to everybody in the house.
-            </p>
-          </article>
-        </div>
-      </div>
-
-      <div id="sub-mealplan-settings" class="subtab">
-        <div class="grid">
-          <article class="card">
-            <h3>Family password</h3>
-            <p class="muted">
-              Everyone who plans meals shares this one. Changing it signs
-              everybody out and restarts Family Hub, which takes a moment.
-            </p>
-            <div id="mealplan-pass-state" class="verdict" hidden></div>
-            <label class="inline">New password
-              <input type="password" id="mealplan-password" autocomplete="new-password" placeholder="at least 8 characters">
-            </label>
-            <div class="row end">
-              <button type="button" id="mealplan-password-save" class="primary">Set password</button>
-            </div>
-            <p class="error" id="mealplan-password-error" hidden></p>
-          </article>
-
-          <article class="card">
-            <h3>Where it listens</h3>
-            <p class="muted">
-              Publishing it on the host is what lets phones on this network reach
-              it directly. A name under Tunnel &amp; domains works whether or not
-              this is ticked.
-            </p>
-            <label class="check"><input type="checkbox" id="mealplan-pub-web"> Publish on the host</label>
-            <label class="inline">Port <input type="number" id="mealplan-port" min="1024" max="65535"></label>
-
-            <div class="row end">
-              <button type="button" id="mealplan-save" class="primary">Apply settings</button>
-              <button type="button" id="mealplan-revert" class="ghost" hidden>Discard changes</button>
-              <button type="button" class="ghost" data-app-action="mealplan/restart">Restart</button>
-            </div>
-          </article>
-        </div>
-      </div>
-
-      <div id="sub-mealplan-updates" class="subtab">
-        <div class="grid">
-          <article class="card span2">
-            <h3>Updates</h3>
-            <p class="muted">
-              Family Hub's code comes with the control panel, so a new version of
-              it arrives when you click <b>Update the panel</b>. Updating here
-              rebuilds it on the newest version of the Node image underneath it,
-              which is where security fixes for the system it runs on come from.
-            </p>
-            <div id="mealplan-build" class="verdict"></div>
-            <div class="row">
-              <button type="button" id="mealplan-check" class="ghost">Check for update</button>
-              <button type="button" id="mealplan-update" class="primary" disabled>Update Family Hub</button>
-            </div>
-            <p class="status-line" id="mealplan-check-status"><span class="status-dot"></span><span class="status-body"><span class="status-head">Checked against Docker Hub every hour. Check for update asks right now.</span></span></p>
-            <p class="hint">
-              The family, its calendar, reminders and meals live in a Docker
-              volume, so a rebuild never touches them.
-            </p>
-          </article>
-        </div>
-      </div>
-
-      <div id="sub-mealplan-uninstall" class="subtab">
-        <div class="grid">
-          <article class="card span2 uninstall-card" data-uninstall="mealplan"></article>
-        </div>
-      </div>
-
-    </section>
-
-    <!-- ------------------------------------------------------- minecraft -->
-    <section id="tab-minecraft" class="tab">
-      <nav class="subnav" aria-label="Minecraft">
-        <button class="subtab-btn active" data-subtab="minecraft-overview">Overview</button>
-        <button class="subtab-btn" data-subtab="minecraft-players">Players</button>
-        <button class="subtab-btn" data-subtab="minecraft-worlds">Worlds</button>
-        <button class="subtab-btn" data-subtab="minecraft-settings">Settings</button>
-        <button class="subtab-btn" data-subtab="minecraft-log">Log</button>
-        <button class="subtab-btn" data-subtab="minecraft-updates">Updates</button>
-        <button class="subtab-btn" data-subtab="minecraft-uninstall">Uninstall</button>
-      </nav>
-
-      <div id="sub-minecraft-overview" class="subtab active">
-        <div class="grid">
-          <article class="card">
-            <div class="toggle-row">
-              <div class="toggle-text">
-                <strong>Run Minecraft</strong>
-                <span class="muted">One world for Java and Bedrock players together.</span>
-              </div>
-              <span id="minecraft-state" class="tag">off</span>
-            </div>
-            <div id="minecraft-notice" class="verdict" hidden></div>
-            <p class="error" id="minecraft-error" hidden></p>
-
-            <div class="node-section">
-              <h3>How to join</h3>
-              <div id="minecraft-link" class="verdict" hidden></div>
-              <div id="mc-join" class="mc-join" hidden>
-                <div class="mc-join-row">
-                  <span class="mc-edition">Java Edition</span>
-                  <span class="muted">PC, Mac and Linux. Multiplayer → Add Server → Server Address:</span>
-                  <code id="mc-join-java">–</code>
-                </div>
-                <div class="mc-join-row">
-                  <span class="mc-edition">Bedrock Edition</span>
-                  <span class="muted">Phones, tablets, Windows and consoles. Play → Servers → Add Server:</span>
-                  <code id="mc-join-bedrock">–</code>
-                </div>
-              </div>
-              <div id="mc-join-ts" class="mc-join" hidden>
-                <div class="mc-join-row">
-                  <span class="mc-edition">Over Tailscale</span>
-                  <span class="muted">For friends signed in to your tailnet. No port forwarding needed. Java:</span>
-                  <code id="mc-join-ts-java">–</code>
-                </div>
-                <div class="mc-join-row">
-                  <span class="mc-edition"></span>
-                  <span class="muted">Bedrock on a phone or PC with Tailscale (consoles cannot run it):</span>
-                  <code id="mc-join-ts-bedrock">–</code>
-                </div>
-              </div>
-              <p class="hint">
-                Xbox, PlayStation and Switch have no Add Server button. They join
-                through the Friends tab instead; see the card below.
-              </p>
-            </div>
-          </article>
-
-          <article class="card">
-            <h3>Players online <span id="mc-online-count" class="tag">–</span></h3>
-            <div id="mc-online" class="media-list"><p class="muted">The server is not running.</p></div>
-            <p class="hint">Bedrock players appear with a dot in front of their name. That is how the Java side of the server tells them apart.</p>
-          </article>
-
-          <article class="card span2" id="mc-consoles-card">
-            <h3>Xbox, PlayStation and Switch <span id="mc-consoles-tag" class="tag">off</span></h3>
-            <div id="mc-consoles-body"></div>
-            <div class="row mc-consoles-actions" id="mc-consoles-actions" hidden>
-              <button type="button" class="ghost" id="mc-consoles-check">Check now</button>
-              <button type="button" class="ghost" id="mc-consoles-retry" hidden>Try again</button>
-              <button type="button" class="ghost" id="mc-consoles-reset" hidden>Use a different account</button>
-              <span class="muted" id="mc-consoles-checked"></span>
-            </div>
-          </article>
-
-          <article class="card span2">
-            <h3>Playing from outside your home</h3>
-            <p class="muted">
-              Anyone on your home network can join with the addresses above.
-              Friends elsewhere need your router to let the game through, because
-              Cloudflare's tunnel only carries web pages, not games.
-            </p>
-            <ol class="steps">
-              <li>Open your router's settings page (often <code>192.168.1.1</code> or <code>192.168.0.1</code>) and find <em>Port forwarding</em>.</li>
-              <li>Forward <strong>TCP <span id="mc-fwd-java">25565</span></strong> (Java) and <strong>UDP <span id="mc-fwd-bedrock">19132</span></strong> (Bedrock) to <code id="mc-fwd-host">this machine</code>.</li>
-              <li>Give friends your public address with those ports. It changes now and then unless your internet provider gives you a fixed one.</li>
-            </ol>
-            <div class="row">
-              <button type="button" id="mc-public-ip" class="ghost">Show my public address</button>
-              <code id="mc-public-ip-value" hidden></code>
-            </div>
-            <p class="hint">
-              Forwarding a port puts the server on the internet. Turn on
-              <strong>Only listed players can join</strong> under Players first,
-              so strangers who scan for Minecraft servers cannot just walk in.
-            </p>
-          </article>
-        </div>
-      </div>
-
-      <div id="sub-minecraft-players" class="subtab">
-        <div id="mc-players-note" class="verdict" hidden></div>
-        <div class="grid">
-          <article class="card span2">
-            <h3>Who can join</h3>
-            <label class="check"><input type="checkbox" id="mc-wl-on"> Only players on this list can join</label>
-            <p class="hint" id="mc-wl-hint">Off: anyone who knows the address can join. On: everyone else is turned away at the door.</p>
-            <div id="mc-wl-list" class="media-list"></div>
-            <div class="row mc-add">
-              <select id="mc-wl-platform" class="inline-select" aria-label="Edition">
-                <option value="java">Java</option>
-                <option value="bedrock">Bedrock</option>
-              </select>
-              <input id="mc-wl-name" autocomplete="off" placeholder="Player name or gamertag" aria-label="Player name">
-              <button type="button" id="mc-wl-add" class="primary">Add to list</button>
-            </div>
-            <p class="hint">
-              Java players by the name in their launcher; Bedrock players by
-              their Xbox gamertag, without the #1234 on the end. The panel looks
-              each one up so the server knows exactly who they are, even before
-              they have ever joined.
-            </p>
-          </article>
-
-          <article class="card">
-            <h3>Operators</h3>
-            <p class="muted">Operators can use every command in the game: change the time, teleport, give items, ban people.</p>
-            <div id="mc-ops-list" class="media-list"></div>
-            <div class="row mc-add">
-              <select id="mc-ops-platform" class="inline-select" aria-label="Edition">
-                <option value="java">Java</option>
-                <option value="bedrock">Bedrock</option>
-              </select>
-              <input id="mc-ops-name" autocomplete="off" placeholder="Player name" aria-label="Operator name">
-              <button type="button" id="mc-ops-add" class="ghost">Make operator</button>
-            </div>
-            <p class="hint">While the server runs, a Bedrock player has to have joined once before they can be made an operator.</p>
-          </article>
-
-          <article class="card">
-            <h3>Banned</h3>
-            <p class="muted">Banned players cannot join, whether or not they are on the list.</p>
-            <div id="mc-bans-list" class="media-list"></div>
-            <div class="row mc-add">
-              <select id="mc-ban-platform" class="inline-select" aria-label="Edition">
-                <option value="java">Java</option>
-                <option value="bedrock">Bedrock</option>
-              </select>
-              <input id="mc-ban-name" autocomplete="off" placeholder="Player name" aria-label="Player to ban">
-            </div>
-            <div class="row mc-add">
-              <input id="mc-ban-reason" autocomplete="off" placeholder="Reason (optional, they see this)" aria-label="Ban reason">
-              <button type="button" id="mc-ban-add" class="ghost danger">Ban</button>
-            </div>
-          </article>
-        </div>
-      </div>
-
-      <div id="sub-minecraft-worlds" class="subtab">
-        <div class="grid">
-          <article class="card span2">
-            <h3>Worlds on this server</h3>
-            <p class="muted">
-              The server plays one world at a time. Switching restarts it, and the
-              world you leave is saved and stays here, ready to switch back to.
-            </p>
-            <div id="mc-worlds-note" class="verdict" hidden></div>
-            <div id="mc-worlds-list" class="media-list"><p class="muted">Loading…</p></div>
-            <p class="hint">
-              The allow list, operators and bans belong to the server, so they
-              carry over. So do the settings, including game mode and difficulty.
-              Each player's inventory and position belong to the world.
-            </p>
-          </article>
-
-          <article class="card">
-            <h3>Upload a world</h3>
-            <p class="muted">From the computer or phone you are reading this on, as a <code>.zip</code> or <code>.tar.gz</code> of the world folder.</p>
-            <input type="file" id="mc-world-file" accept=".zip,.tar.gz,.tgz,.mcworld" aria-label="World file">
-            <div class="row">
-              <button type="button" id="mc-world-upload" class="primary">Upload</button>
-            </div>
-            <div id="mc-world-progress" class="meter-row" hidden>
-              <span class="meter-pct" id="mc-world-pct">0%</span>
-              <div class="meter"><span class="meter-fill" id="mc-world-bar"></span></div>
-            </div>
-            <p class="hint">
-              On a PC, Java Edition worlds are in <code>%appdata%\.minecraft\saves</code>.
-              Right-click a world's folder and compress it. On a domain through
-              the tunnel, Cloudflare refuses uploads over 100 MB, so open the panel
-              by its home address for anything bigger.
-            </p>
-          </article>
-
-          <article class="card">
-            <h3>Add from this machine</h3>
-            <p class="muted">A world folder or archive already on this computer, including on a plugged-in drive. It is copied, and the original is left alone.</p>
-            <input id="mc-world-path" autocomplete="off" spellcheck="false" placeholder="/home/you/.minecraft/saves/My World" aria-label="Path to a world">
-            <div class="row">
-              <button type="button" id="mc-world-add" class="primary">Add world</button>
-            </div>
-            <p class="hint">The path as this machine sees it, not as another computer sees it over the network.</p>
-          </article>
-
-          <article class="card span2">
-            <h3>Before you switch</h3>
-            <ul class="steps">
-              <li><strong>Java worlds only.</strong> Bedrock players join them through Geyser. A Bedrock world (<code>.mcworld</code>) has to be converted first; <a href="https://www.chunker.app" target="_blank" rel="noreferrer noopener">Chunker ↗</a> does that.</li>
-              <li><strong>Upgrading is one way.</strong> A world from an older Minecraft is upgraded when the server opens it, and then cannot go back. Keep your original copy.</li>
-              <li><strong>Check all three dimensions</strong> the first time you play an old world, especially one from an older Paper or Spigot server, which kept its Nether and End in separate folders.</li>
-            </ul>
-          </article>
-        </div>
-      </div>
-
-      <div id="sub-minecraft-settings" class="subtab">
-        <div class="grid">
-          <article class="card span2">
-            <h3>Apply</h3>
-            <p class="muted">
-              The server reads the settings below when it starts. If it is running, applying
-              restarts it, which disconnects everyone for about a minute. The world is kept.
-            </p>
-            <div class="row">
-              <button type="button" id="minecraft-save" class="primary">Apply settings</button>
-              <button type="button" id="minecraft-revert" class="ghost" hidden>Discard changes</button>
-              <button type="button" class="ghost" data-app-action="minecraft/restart">Restart</button>
-            </div>
-          </article>
-
-          <div class="col">
-            <article class="card">
-              <h3>Minecraft's licence</h3>
-              <p class="muted">
-                Mojang only lets a server run once whoever runs it has agreed to the
-                <a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noreferrer noopener">Minecraft End User Licence Agreement ↗</a>.
-                Read it, and tick the box if you agree. The server will not start until you do.
-              </p>
-              <label class="check"><input type="checkbox" id="mc-eula"> I have read and agree to the Minecraft EULA</label>
-            </article>
-            <article class="card">
-              <h3>Server</h3>
-              <label>Message in the server list
-                <input id="mc-motd" maxlength="59" autocomplete="off">
-              </label>
-              <label class="inline">Minecraft version
-                <input id="mc-version" autocomplete="off" placeholder="LATEST">
-              </label>
-              <label class="inline">Memory
-                <select id="mc-memory">
-                  <option value="1G">1 GB (one or two players)</option>
-                  <option value="2G">2 GB (a few friends)</option>
-                  <option value="3G">3 GB</option>
-                  <option value="4G">4 GB (a busy server)</option>
-                  <option value="6G">6 GB</option>
-                  <option value="8G">8 GB</option>
-                  <option value="12G">12 GB</option>
-                  <option value="16G">16 GB</option>
-                </select>
-              </label>
-              <label class="check"><input type="checkbox" id="mc-online-mode"> Java players must own the game (online mode)</label>
-              <p class="hint">
-                <code>LATEST</code> moves to each new release, which is what keeps
-                Bedrock players able to join. Pin a number like <code>1.21.4</code>
-                to stay put, but Bedrock may stop working until you move on.
-                Worlds only upgrade: going back to an older version is not possible.
-              </p>
-              <p class="hint">
-                Leave online mode on. Off lets anyone join with any name,
-                including yours. Bedrock players sign in with Xbox either way.
-              </p>
-            </article>
-            <article class="card">
-              <h3>Network</h3>
-              <label class="inline">Java port (TCP) <input type="number" id="mc-java-port" min="1024" max="65535"></label>
-              <label class="inline">Bedrock port (UDP) <input type="number" id="mc-bedrock-port" min="1024" max="65535"></label>
-              <p class="hint">25565 and 19132 are what the games assume when no port is typed. Change them only if something else needs those numbers.</p>
-            </article>
-          </div>
-
-          <div class="col">
-            <article class="card">
-              <h3>Gameplay</h3>
-              <label class="inline">Game mode
-                <select id="mc-gamemode">
-                  <option value="survival">Survival</option>
-                  <option value="creative">Creative</option>
-                  <option value="adventure">Adventure</option>
-                  <option value="spectator">Spectator</option>
-                </select>
-              </label>
-              <label class="inline">Difficulty
-                <select id="mc-difficulty">
-                  <option value="peaceful">Peaceful (no monsters)</option>
-                  <option value="easy">Easy</option>
-                  <option value="normal">Normal</option>
-                  <option value="hard">Hard</option>
-                </select>
-              </label>
-              <label class="inline">Max players <input type="number" id="mc-max-players" min="1" max="200"></label>
-              <label class="check"><input type="checkbox" id="mc-pvp"> Players can hurt each other (PvP)</label>
-              <label class="check"><input type="checkbox" id="mc-hardcore"> Hardcore: one life, then spectator</label>
-              <label class="check"><input type="checkbox" id="mc-force-gamemode"> Put everyone in this game mode when they join</label>
-              <label class="check"><input type="checkbox" id="mc-allow-nether"> The Nether is open</label>
-              <label class="check"><input type="checkbox" id="mc-allow-flight"> Allow flying in survival (needed by some mods; otherwise flying gets you kicked)</label>
-              <label class="check"><input type="checkbox" id="mc-command-blocks"> Command blocks work</label>
-            </article>
-            <article class="card">
-              <h3>World</h3>
-              <label class="inline">View distance <input type="number" id="mc-view-distance" min="3" max="32"></label>
-              <label class="inline">Simulation distance <input type="number" id="mc-sim-distance" min="3" max="32"></label>
-              <label class="inline">Spawn protection <input type="number" id="mc-spawn-protection" min="0" max="256"></label>
-              <p class="hint">
-                Distances are in chunks of 16 blocks. Lower is lighter on this
-                machine. Spawn protection is how far around spawn only operators
-                can build, and 0 turns it off.
-              </p>
-              <label class="inline">Seed <input id="mc-seed" autocomplete="off" placeholder="random"></label>
-              <label class="inline">World type
-                <select id="mc-level-type">
-                  <option value="minecraft:normal">Normal</option>
-                  <option value="minecraft:flat">Superflat</option>
-                  <option value="minecraft:large_biomes">Large biomes</option>
-                  <option value="minecraft:amplified">Amplified</option>
-                </select>
-              </label>
-              <p class="hint">Seed and world type are only used when the world is first made. To start a fresh world, uninstall without keeping the data and install again.</p>
-            </article>
-          </div>
-
-          <article class="card span2">
-            <h3>Console players</h3>
-            <label class="check"><input type="checkbox" id="mc-consoles"> Let Xbox, PlayStation and Switch players join</label>
-            <p class="muted">
-              Consoles cannot type in a server address. With this on, the server
-              signs in to a Microsoft account of its own and shows up in
-              Minecraft's <strong>Friends</strong> tab for anyone who adds that
-              account as a friend. It uses
-              <a href="https://github.com/MCXboxBroadcast/Broadcaster" target="_blank" rel="noreferrer noopener">MCXboxBroadcast ↗</a>,
-              fetched fresh each time the server starts.
-            </p>
-            <p class="hint">
-              <strong>Use a spare Microsoft account, not your own.</strong> The
-              project imitates parts of a game client, which Microsoft may treat
-              as against its terms, and the account is shown to every player
-              who adds it. A free new account from
-              <a href="https://signup.live.com" target="_blank" rel="noreferrer noopener">signup.live.com ↗</a>
-              is fine and does not need to own Minecraft, but it does need an
-              Xbox profile: sign in to
-              <a href="https://www.xbox.com" target="_blank" rel="noreferrer noopener">xbox.com ↗</a>
-              with it once and pick a gamertag before using it here.
-            </p>
-          </article>
-        </div>
-      </div>
-
-      <div id="sub-minecraft-log" class="subtab">
-        <div class="grid">
-          <article class="card span2">
-            <h3>Log</h3>
-            <pre id="mc-log" class="logview mc-log">The server is not running.</pre>
-            <form class="row" id="mc-command-form">
-              <input id="mc-command" autocomplete="off" spellcheck="false" placeholder="A command, like: time set day" aria-label="Server command">
-              <button type="submit" class="primary">Send</button>
-            </form>
-            <pre id="mc-command-out" class="mc-command-out" hidden></pre>
-            <div class="row">
-              <button type="button" class="ghost mini" data-mc-command="save-all">Save the world</button>
-              <button type="button" class="ghost mini" data-mc-command="time set day">Make it day</button>
-              <button type="button" class="ghost mini" data-mc-command="weather clear">Clear weather</button>
-              <button type="button" class="ghost mini" data-mc-command="say The server restarts in a minute.">Warn of a restart</button>
-            </div>
-            <p class="hint">Commands run as the server itself, with full permissions. No leading slash needed.</p>
-          </article>
-        </div>
-      </div>
-
-      <div id="sub-minecraft-updates" class="subtab">
-        <div class="grid">
-          <article class="card span2">
-            <h3>Updates</h3>
-            <p class="muted">
-              There are two parts. The <code>itzg/minecraft-server</code> image is
-              the container and its Java runtime, and it is checked here like
-              Jellyfin's. The game itself (Paper) and the Bedrock bridge (Geyser
-              and Floodgate) are downloaded fresh each time the server starts, so
-              a <strong>Restart</strong> is what brings those up to date.
-            </p>
-            <div id="minecraft-build" class="verdict"></div>
-            <div class="row">
-              <button type="button" id="minecraft-check" class="ghost">Check for update</button>
-              <button type="button" id="minecraft-update" class="primary" disabled>Update the image</button>
-              <button type="button" class="ghost" data-app-action="minecraft/restart">Restart for the newest Paper and Geyser</button>
-            </div>
-            <p class="status-line" id="minecraft-check-status"><span class="status-dot"></span><span class="status-body"><span class="status-head">Checked against Docker Hub every hour. Check for update asks right now.</span></span></p>
-            <p class="hint">When Bedrock players suddenly cannot join, it is usually because their game updated before Geyser did. A restart a day or two later fixes it.</p>
-          </article>
-        </div>
-      </div>
-
-      <div id="sub-minecraft-uninstall" class="subtab">
-        <div class="grid">
-          <article class="card span2 uninstall-card" data-uninstall="minecraft"></article>
-        </div>
-      </div>
-
-    </section>
-
-
-    <!-- ---------------------------------------------------------- tunnel -->
-    <section id="tab-tunnel" class="tab">
-      <nav class="subnav" aria-label="Tunnel and domains">
-        <button class="subtab-btn active" data-subtab="tunnel-main">Tunnel</button>
-        <button class="subtab-btn" data-subtab="tunnel-token">Setup API token</button>
-      </nav>
-
-      <div id="sub-tunnel-main" class="subtab active">
-
-      <!-- Before an account is connected: what this is, and the one thing it
-           needs. How to make that thing is the next tab. -->
-      <div id="tunnel-setup" hidden>
-        <div class="grid">
-          <article class="card span2">
-            <h3>Put your apps on your own domain</h3>
-            <p class="muted">
-              Your apps get addresses like <code>meals.yourdomain.com</code> through a
-              Cloudflare Tunnel. A small connector on this machine dials out to
-              Cloudflare and visitors come back in through it, so there are no
-              ports to open on your router and no certificates to look after:
-              Cloudflare serves HTTPS for you. It works even when your internet
-              provider does not give you an address of your own.
-            </p>
-
-            <h3 class="sub">What you need</h3>
-            <p>
-              A domain on Cloudflare, and a Cloudflare API token that lets the panel
-              create the tunnel and DNS records.
-            </p>
-            <div class="row">
-              <button type="button" class="ghost" data-goto-subtab="tunnel-token">How to make the API token</button>
-            </div>
-
-            <label class="inline">API token
-              <input id="tunnel-token" type="password" size="44" autocomplete="off" spellcheck="false" placeholder="paste it here">
-            </label>
-            <div class="row">
-              <button type="button" id="tunnel-connect" class="primary">Connect</button>
-            </div>
-            <p class="error" id="tunnel-connect-error" hidden></p>
-            <p class="hint">
-              The token stays on this machine, in the stack's <code>.env</code>, which only
-              this panel can read. It is used to set up the tunnel and the DNS record for
-              each name you publish, and nothing else.
-            </p>
-          </article>
-        </div>
-      </div>
-
-      <!-- Once connected: the tunnel's health, what is published, and a form to
-           publish something else. -->
-      <div id="tunnel-live" hidden>
-        <div class="grid">
-          <article class="card span2">
-            <div class="node-head">
-              <h3>Tunnel</h3>
-              <span id="tunnel-state" class="tag">–</span>
-            </div>
-            <dl class="kv">
-              <div><dt>Cloudflare account</dt><dd id="tunnel-account">–</dd></div>
-              <div><dt>Tunnel</dt><dd id="tunnel-name" class="mono">–</dd></div>
-              <div class="wide"><dt>Domains</dt><dd id="tunnel-zones">–</dd></div>
-            </dl>
-            <div id="tunnel-note" class="verdict" hidden></div>
-          </article>
-
-          <article class="card span2">
-            <h3>Published</h3>
-            <div id="tunnel-routes"></div>
-          </article>
-
-          <article class="card span2">
-            <h3>Publish something</h3>
-            <label>What
-              <select id="pub-service"></select>
-            </label>
-            <p class="muted" id="pub-detail"></p>
-            <label id="pub-origin-row" hidden>Its address on your network
-              <input id="pub-origin" placeholder="http://192.168.1.20:8123" autocomplete="off" spellcheck="false">
-            </label>
-            <div class="pub-name">
-              <label>Name
-                <input id="pub-sub" placeholder="meals" autocomplete="off" spellcheck="false" autocapitalize="off">
-              </label>
-              <span class="pub-dot">.</span>
-              <label>Domain
-                <select id="pub-zone"></select>
-              </label>
-            </div>
-            <p class="hint" id="pub-preview">Leave the name empty to use the domain itself.</p>
-            <div id="pub-warning" class="verdict warn" hidden></div>
-            <div class="row">
-              <button type="button" id="pub-go" class="primary">Publish</button>
-            </div>
-            <p class="error" id="pub-error" hidden></p>
-          </article>
-
-          <article class="card span2 danger-zone">
-            <h3>Disconnect</h3>
-            <p class="muted">
-              Takes every name above off the internet, removes their DNS records, stops the
-              connector and forgets the token. The tunnel itself stays in your Cloudflare
-              account, empty, and is picked back up if you connect again.
-            </p>
-            <div class="row">
-              <button type="button" id="tunnel-disconnect" class="danger">Disconnect from Cloudflare</button>
-            </div>
-          </article>
-        </div>
-      </div>
-      </div>
-
-      <!-- How to make the API token, in the order the fields appear on
-           Cloudflare's form. Kept on its own tab so it can be followed side by
-           side with that form, and found again when a token needs replacing. -->
-      <div id="sub-tunnel-token" class="subtab">
-        <div class="grid">
-          <article class="card span2 guide">
-            <h3>Setup API token</h3>
-            <p class="muted">
-              The panel needs a Cloudflare API token to create the tunnel and the DNS
-              record for each name you publish. Making one takes a couple of minutes.
-            </p>
-
-            <h3 class="sub">Before you start</h3>
-            <p>
-              Your domain must be on Cloudflare and show as <strong>Active</strong>. If you
-              bought it somewhere else, add it at
-              <a href="https://dash.cloudflare.com/" target="_blank" rel="noreferrer noopener">dash.cloudflare.com ↗</a>
-              and change its nameservers to the ones Cloudflare gives you.
-            </p>
-
-            <h3 class="sub">Open the form</h3>
-            <ol class="steps">
-              <li>Go to <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noreferrer noopener">dash.cloudflare.com/profile/api-tokens ↗</a>.</li>
-              <li>Select <strong>Create Token</strong>.</li>
-              <li>Under <strong>Custom token</strong>, select <strong>Get started</strong>.</li>
-            </ol>
-            <p class="hint">
-              Do not use the <strong>Global API Key</strong> further down the same page. It
-              controls your whole Cloudflare account, and the panel cannot use it.
-            </p>
-
-            <h3 class="sub">Fill in the form</h3>
-            <ol class="steps">
-              <li>
-                <strong>Token name</strong> — any name, for example <code>homelab</code>.
-              </li>
-              <li>
-                <strong>Permissions</strong> — add these three rows. The first row is already
-                there; select <strong>+ Add more</strong> for each of the others.
-                <table class="perm-table">
-                  <tr><td>Account</td><td>Cloudflare Tunnel</td><td>Edit</td></tr>
-                  <tr><td>Zone</td><td>DNS</td><td>Edit</td></tr>
-                  <tr><td>Zone</td><td>Zone</td><td>Read</td></tr>
-                </table>
-                Type in the middle box to search. If <strong>Cloudflare Tunnel</strong> is not
-                listed, choose <strong>Cloudflare One Connector: cloudflared</strong>.
-              </li>
-              <li>
-                <strong>Account Resources</strong> — <strong>Include</strong> →
-                <strong>All accounts</strong>, or your own account.
-              </li>
-              <li>
-                <strong>Zone Resources</strong> — this section appears after you add the first
-                <strong>Zone</strong> row. Set it to <strong>Include</strong> →
-                <strong>Specific zone</strong> → your domain.
-              </li>
-              <li>
-                <strong>Token expiration</strong> — <strong>No expiration</strong>, or
-                <strong>1 year</strong>. When a token expires, apps already published keep
-                working. Adding or removing names needs a new token.
-              </li>
-              <li>
-                <strong>Client IP address filtering</strong> — leave it empty. A filter stops
-                the token working if your home internet address changes.
-              </li>
-            </ol>
-
-            <h3 class="sub">Create and copy</h3>
-            <ol class="steps">
-              <li>Select <strong>Continue to summary</strong>. Check that it lists the three permissions above.</li>
-              <li>Select <strong>Create Token</strong>.</li>
-              <li>
-                Copy the token with its copy button. Copy only the token, not the
-                <code>curl</code> command under it. Cloudflare shows the token once.
-              </li>
-              <li>Open the <strong>Tunnel</strong> tab, paste the token, and select <strong>Connect</strong>.</li>
-            </ol>
-            <p class="hint">
-              A token is about 40 characters or more, with upper and lower case letters and
-              numbers. If yours contains only <code>0–9</code> and <code>a–f</code>, it is the
-              Global API Key or a token ID, not a token.
-            </p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- ------------------------------------------------------- tailscale -->
-    <!-- This machine on Tailscale. Only this machine: what belongs to the whole
-         tailnet stays in Tailscale's admin console, linked from here. -->
-    <section id="tab-tailscale" class="tab">
-      <nav class="subnav" aria-label="Tailscale">
-        <button class="subtab-btn active" data-subtab="ts-machine">This machine</button>
-        <button class="subtab-btn" data-subtab="ts-https">HTTPS for apps</button>
-        <button class="subtab-btn" data-subtab="ts-devices">Your devices</button>
-        <button class="subtab-btn" data-subtab="ts-install">Install Tailscale</button>
-        <button class="subtab-btn" data-subtab="ts-mullvad">Mullvad VPN</button>
-      </nav>
-
-      <div id="sub-ts-machine" class="subtab active">
-        <div class="grid">
-          <!-- Not installed, or installed and not signed in. -->
-          <article class="card span2" id="ts-setup" hidden>
-            <div class="node-head">
-              <h3>Tailscale</h3>
-              <span id="ts-setup-state" class="tag">–</span>
-            </div>
-            <div id="ts-setup-body"></div>
-            <div class="row">
-              <button type="button" class="ghost" data-ts-refresh>Check again</button>
-            </div>
-          </article>
-
-          <article class="card span2" id="ts-live" hidden>
-            <div class="node-head">
-              <h3>This machine</h3>
-              <span id="ts-state" class="tag">–</span>
-            </div>
-            <p class="muted">
-              Tailscale puts your devices on a private network of their own, a
-              <em>tailnet</em>. Any device signed in to it can reach this machine from
-              anywhere, with nothing opened on your router and nothing on the internet.
-            </p>
-            <dl class="kv">
-              <div class="wide"><dt>Name</dt><dd id="ts-name">–</dd></div>
-              <div><dt>Address</dt><dd id="ts-ip">–</dd></div>
-              <div><dt>Version</dt><dd id="ts-version">–</dd></div>
-              <div><dt>MagicDNS</dt><dd id="ts-magicdns">–</dd></div>
-              <div class="wide"><dt>Signed in as</dt><dd id="ts-account">–</dd></div>
-              <div><dt>HTTPS certificates</dt><dd id="ts-https">–</dd></div>
-              <div><dt>Key expires</dt><dd id="ts-expiry">–</dd></div>
-            </dl>
-            <div id="ts-notes"></div>
-            <div class="row">
-              <button type="button" class="ghost" data-ts-refresh>Refresh</button>
-              <button type="button" class="ghost" data-ts-act="off">Turn off</button>
-              <button type="button" class="ghost" data-ts-act="signout">Sign out</button>
-              <button type="button" class="ghost danger" data-ts-act="uninstall">Uninstall</button>
-              <a class="row-link" href="https://login.tailscale.com/admin/machines" target="_blank" rel="noreferrer noopener">Admin console ↗</a>
-            </div>
-          </article>
-        </div>
-      </div>
-
-      <div id="sub-ts-https" class="subtab">
-        <div class="grid">
-          <article class="card span2 guide">
-            <h3>HTTPS for apps</h3>
-            <p class="muted">
-              The <code>http://</code> addresses over Tailscale already work, and Tailscale
-              encrypts them between your devices. HTTPS adds the padlock browsers trust,
-              which some things need: installing this panel as an app on a phone, phone
-              apps that refuse plain http, and copying from a web page. Tailscale gets and
-              renews the certificates. Only devices on your tailnet can open these addresses.
-            </p>
-
-            <h3 class="sub">Before you start</h3>
-            <ul class="ts-checks" id="ts-checks"></ul>
-
-            <div id="ts-enable-https" hidden>
-              <h3 class="sub">Turn on HTTPS certificates</h3>
-              <p>Once, for your whole tailnet, in Tailscale's admin console:</p>
-              <ol class="steps">
-                <li>Go to <a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noreferrer noopener">the DNS page of the admin console ↗</a>.</li>
-                <li>If <strong>MagicDNS</strong> is off, select <strong>Enable MagicDNS</strong>.</li>
-                <li>Under <strong>HTTPS Certificates</strong>, select <strong>Enable HTTPS</strong>, and confirm.</li>
-                <li>Come back here and select <strong>Check again</strong>.</li>
-              </ol>
-              <p class="hint">
-                Certificates are recorded in a public log, so this machine's Tailscale name
-                (<code id="ts-cert-name">–</code>) becomes visible to anyone who looks there. The
-                name only: nothing on it can be reached from outside your tailnet.
-              </p>
-              <div class="row">
-                <button type="button" class="ghost" data-ts-refresh>Check again</button>
-              </div>
-            </div>
-          </article>
-
-          <article class="card span2">
-            <h3>Apps</h3>
-            <div id="ts-serve" class="ts-serve"></div>
-            <p class="hint">
-              The first visit to a new address can take a few seconds while Tailscale gets its
-              certificate. These stay on after a restart.
-            </p>
-          </article>
-        </div>
-      </div>
-
-      <div id="sub-ts-devices" class="subtab">
-        <div class="grid">
-          <article class="card span2">
-            <div class="node-head">
-              <h3>Your devices</h3>
-              <span id="ts-device-count" class="tag">–</span>
-            </div>
-            <p class="muted">
-              Every device on your tailnet. Any of them can reach this machine at the name
-              or address shown for it.
-            </p>
-            <div id="ts-devices" class="ts-devices"></div>
-            <div class="row">
-              <button type="button" class="ghost" data-ts-refresh>Refresh</button>
-              <a class="row-link" href="https://login.tailscale.com/admin/machines" target="_blank" rel="noreferrer noopener">Rename or remove devices ↗</a>
-            </div>
-          </article>
-        </div>
-      </div>
-
-      <!-- One page per system, picked with the chips. -->
-      <div id="sub-ts-install" class="subtab">
-        <div class="grid">
-          <article class="card span2 guide">
-            <h3>Install Tailscale</h3>
-            <p class="muted">
-              Put Tailscale on each device you want to reach your apps from, and sign in with
-              the same account as this machine.
-            </p>
-            <div class="verdict" id="ts-install-account" hidden></div>
-
-            <div class="svc-filters ts-os-pick" role="tablist" aria-label="Your system">
-              <button type="button" class="svc-filter active" data-ts-os="windows">Windows</button>
-              <button type="button" class="svc-filter" data-ts-os="mac">macOS</button>
-              <button type="button" class="svc-filter" data-ts-os="ios">iPhone &amp; iPad</button>
-              <button type="button" class="svc-filter" data-ts-os="android">Android</button>
-              <button type="button" class="svc-filter" data-ts-os="linux">Linux</button>
-            </div>
-
-            <div class="ts-os" data-ts-os-page="windows">
-              <ol class="steps">
-                <li>Download Tailscale from <a href="https://tailscale.com/download/windows" target="_blank" rel="noreferrer noopener">tailscale.com/download/windows ↗</a> and run the installer.</li>
-                <li>Tailscale appears in the system tray, by the clock. Select its icon, then <strong>Log in</strong>.</li>
-                <li>Sign in in the browser window that opens, with the same account as this machine.</li>
-              </ol>
-            </div>
-
-            <div class="ts-os" data-ts-os-page="mac" hidden>
-              <ol class="steps">
-                <li>Install Tailscale from the Mac App Store, or download it from <a href="https://tailscale.com/download/mac" target="_blank" rel="noreferrer noopener">tailscale.com/download/mac ↗</a>.</li>
-                <li>Open Tailscale. When macOS asks to add a VPN configuration, select <strong>Allow</strong>.</li>
-                <li>Select the Tailscale icon in the menu bar, then <strong>Log in</strong>, and sign in with the same account as this machine.</li>
-              </ol>
-            </div>
-
-            <div class="ts-os" data-ts-os-page="ios" hidden>
-              <ol class="steps">
-                <li>Install Tailscale from the <a href="https://apps.apple.com/app/tailscale/id1470499037" target="_blank" rel="noreferrer noopener">App Store ↗</a>.</li>
-                <li>Open it and select <strong>Get Started</strong>, then sign in with the same account as this machine.</li>
-                <li>When asked to add a VPN configuration, select <strong>Allow</strong>.</li>
-                <li>Check the switch at the top shows <strong>Connected</strong>.</li>
-              </ol>
-            </div>
-
-            <div class="ts-os" data-ts-os-page="android" hidden>
-              <ol class="steps">
-                <li>Install Tailscale from <a href="https://play.google.com/store/apps/details?id=com.tailscale.ipn" target="_blank" rel="noreferrer noopener">Google Play ↗</a>.</li>
-                <li>Open it and sign in with the same account as this machine.</li>
-                <li>When Android asks to set up a VPN connection, select <strong>OK</strong>.</li>
-              </ol>
-            </div>
-
-            <div class="ts-os" data-ts-os-page="linux" hidden>
-              <ol class="steps">
-                <li>
-                  In a terminal, install it with Tailscale's script:
-                  <pre class="cmd">curl -fsSL https://tailscale.com/install.sh | sh</pre>
-                </li>
-                <li>
-                  Start it:
-                  <pre class="cmd">sudo tailscale up</pre>
-                  It prints a link. Open it and sign in with the same account as this machine.
-                </li>
-              </ol>
-              <p class="hint">
-                For other ways to install, see <a href="https://tailscale.com/download/linux" target="_blank" rel="noreferrer noopener">tailscale.com/download/linux ↗</a>.
-                The same steps put Tailscale on this machine, if it is not on it yet.
-              </p>
-            </div>
-
-            <h3 class="sub">Then</h3>
-            <p>
-              The device appears under <strong>Your devices</strong>, and every
-              "over Tailscale" address in this panel works from it.
-            </p>
-          </article>
-        </div>
-      </div>
-
-      <!-- A Mullvad exit node on this machine, on your own Mullvad account.
-           Phones and laptops pick it in Tailscale and need no Mullvad app. -->
-      <div id="sub-ts-mullvad" class="subtab">
-        <div class="grid">
-          <article class="card span2" id="mv-setup" hidden>
-            <h3>Mullvad VPN through Tailscale</h3>
-            <p class="muted">
-              This machine connects to Mullvad with your account and offers itself to your
-              tailnet as an <em>exit node</em>. A phone or laptop that picks it stays on your
-              tailnet, so your apps keep working, while everything else it does on the internet
-              goes out through Mullvad. The Mullvad app is not needed on them.
-            </p>
-            <p class="muted">
-              Only traffic from devices that pick it goes through Mullvad. This machine, its apps
-              and the Cloudflare tunnel keep using your home connection.
-            </p>
-            <label>Mullvad account number
-              <input id="mv-account" type="password" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="16 digits">
-            </label>
-            <label>City
-              <select id="mv-location-new"><option value="">Loading Mullvad's cities…</option></select>
-            </label>
-            <p class="hint">
-              Nearest first. A city near home is fastest: traffic goes from your phone to home,
-              and from home to this city.
-            </p>
-            <div class="row">
-              <button type="button" class="primary" id="mv-connect">Set up</button>
-            </div>
-            <p class="error" id="mv-connect-error" hidden></p>
-            <p class="hint">
-              It uses one of the five devices your Mullvad account allows. The account number
-              stays on this machine, in the stack's <code>.env</code>.
-            </p>
-          </article>
-
-          <article class="card span2" id="mv-live" hidden>
-            <div class="node-head">
-              <h3>Mullvad exit node</h3>
-              <span id="mv-state" class="tag">–</span>
-            </div>
-            <dl class="kv">
-              <div><dt>Server</dt><dd id="mv-server">–</dd></div>
-              <div><dt>Seen from the internet as</dt><dd id="mv-exit">–</dd></div>
-              <div><dt>Mullvad account</dt><dd id="mv-expiry">–</dd></div>
-              <div class="wide"><dt>Device on your Mullvad account</dt><dd id="mv-device">–</dd></div>
-            </dl>
-            <h3 class="sub" id="mv-checks-title">Finish setting it up</h3>
-            <ul class="ts-checks" id="mv-checks"></ul>
-            <div id="mv-next"></div>
-            <div class="row">
-              <button type="button" class="ghost" id="mv-refresh">Check again</button>
-            </div>
-          </article>
-
-          <article class="card span2 guide" id="mv-use" hidden>
-            <h3>Use it on your devices</h3>
-            <p class="muted">Turn the Mullvad app off on them first: a phone runs one VPN at a time.</p>
-            <p><strong>iPhone, iPad and Android:</strong> open Tailscale, select <strong>Exit Node</strong>, and pick <strong class="mv-name">home-mullvad</strong>.</p>
-            <p><strong>Mac and Windows:</strong> select the Tailscale icon in the menu bar or tray, then <strong>Exit Node</strong> → <strong class="mv-name">home-mullvad</strong>.</p>
-            <p><strong>Linux:</strong></p>
-            <pre class="cmd" id="mv-linux-on">sudo tailscale set --exit-node=home-mullvad</pre>
-            <p>To stop, set the exit node back to <strong>None</strong>, or on Linux:</p>
-            <pre class="cmd">sudo tailscale set --exit-node=</pre>
-            <p class="hint">
-              To check, open <a href="https://mullvad.net/check" target="_blank" rel="noreferrer noopener">mullvad.net/check ↗</a>
-              on the device. Away from home it may be slower than at home: the traffic goes
-              through your home connection on its way to Mullvad.
-            </p>
-          </article>
-
-          <article class="card span2" id="mv-move" hidden>
-            <h3>Change city</h3>
-            <label>City
-              <select id="mv-location"></select>
-            </label>
-            <div class="row">
-              <button type="button" class="ghost" id="mv-move-go">Move</button>
-            </div>
-            <p class="hint">Devices using it drop for a few seconds while it reconnects.</p>
-          </article>
-
-          <article class="card span2 danger-zone" id="mv-remove-card" hidden>
-            <h3>Remove</h3>
-            <p class="muted">
-              Signs the exit node out of your tailnet, removes its device from your Mullvad
-              account, and forgets the account number here. Devices using it go back to their
-              normal connection.
-            </p>
-            <div class="row">
-              <button type="button" class="danger" id="mv-remove">Remove the Mullvad exit node</button>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
     <!-- ------------------------------------------------------------ logs -->
     <section id="tab-logs" class="tab">
       <div class="logs-toolbar">
@@ -1624,9 +680,9 @@
     </section>
 
     <!-- ---------------------------------------------------------- backups -->
-    <!-- Every backup in one place, on one drive: each app's own data as dated
-         copies made every night, Nextcloud's files as a running copy, and
-         putting any of it back. -->
+    <!-- Every backup in one place, on one drive: the server's worlds and the
+         panel's settings as dated copies made every night, and putting any
+         of it back. -->
     <section id="tab-backups" class="tab">
       <nav class="subnav" aria-label="Backups">
         <button class="subtab-btn active" data-subtab="backups-main">Back up</button>
@@ -1658,13 +714,11 @@
           <article class="card span2">
             <h3>What is backed up</h3>
             <p class="muted">
-              Everything happens once a night at 3 AM, while nobody is using
-              anything, rather than all day. Each app's data &mdash; databases,
-              settings, users, worlds &mdash; is saved as a dated copy that the
-              Restore tab can put back whole, in a folder named
-              <code>Home Server backups</code> on the drive. Nextcloud's files
-              go beside it as an ordinary folder you can open on any computer,
-              and only what changed since the night before is copied.
+              Everything happens once a night at 3 AM, while nobody is playing,
+              rather than all day. The worlds, the allow list, operators and the
+              panel's own settings are saved as dated copies that the Restore
+              tab can put back whole, in a folder named
+              <code>Home Server backups</code> on the drive.
             </p>
             <label class="check">
               <input type="checkbox" id="snap-enabled"> Back up every night at 3 AM
@@ -1672,9 +726,9 @@
             <label class="inline">
               Keep the last
               <input type="number" id="snap-keep" min="0" max="30" step="1" style="max-width:5rem">
-              copies of each app
+              copies of each
             </label>
-            <p class="hint">0 keeps no dated copies: only Nextcloud's files are mirrored, and there is nothing to restore from.</p>
+            <p class="hint">0 keeps no dated copies, so there is nothing to restore from.</p>
             <p class="hint" id="snap-next"></p>
             <div class="snap-list" id="snap-services"></div>
             <div class="row">
@@ -1698,15 +752,15 @@
       <div id="sub-backups-restore" class="subtab">
         <div class="grid">
           <article class="card span2">
-            <h3>Put an app back the way it was</h3>
+            <h3>Put it back the way it was</h3>
             <p class="muted">
-              Pick an app and one of its copies. The panel first saves the app as
-              it is now &mdash; so a restore can itself be undone from this same
-              list &mdash; then stops it, puts the copy back and starts it again.
-              Only that app changes; everything else keeps running.
+              Pick one of the copies. The panel first saves things as they are
+              now &mdash; so a restore can itself be undone from this same
+              list &mdash; then stops the server if it has to, puts the copy back
+              and starts it again.
             </p>
             <p class="hint">
-              Anything changed in that app since the copy was made is replaced.
+              Anything changed since the copy was made is replaced.
               The list is read from the drive, so it also shows copies made
               before this machine was reinstalled.
             </p>
@@ -1720,7 +774,6 @@
       </div>
     </section>
 
-    <!-- -------------------------------------------------- global settings -->
     <!-- ----------------------------------------------------- update queue -->
     <section id="tab-queue" class="tab">
       <div class="grid">
@@ -1757,67 +810,14 @@
     </section>
 
     <section id="tab-global" class="tab">
-      <nav class="subnav" aria-label="Global settings">
-        <button class="subtab-btn active" data-subtab="global-updates">Updates</button>
-        <button class="subtab-btn" data-subtab="global-password">Password</button>
+      <nav class="subnav" aria-label="Panel settings">
+        <button class="subtab-btn active" data-subtab="global-password">Password</button>
         <button class="subtab-btn" data-subtab="global-address">Panel address</button>
+        <button class="subtab-btn" data-subtab="global-uninstall">Uninstall Minecraft</button>
         <button class="subtab-btn" data-subtab="global-remove">Remove everything</button>
       </nav>
 
-      <div id="sub-global-updates" class="subtab active">
-        <div class="grid">
-          <article class="card span2">
-            <h3>Update the control panel</h3>
-            <p class="muted">
-              This updates the panel itself and Family Hub, whose code comes with
-              it. It downloads the latest files, rebuilds the panel image and
-              restarts it, and rebuilds Family Hub if it is installed. Your
-              settings, your Cloudflare connection and app data are untouched,
-              and the other apps keep running throughout.
-            </p>
-            <dl class="kv">
-              <div><dt>Installed</dt><dd id="global-panel-version">–</dd></div>
-              <div><dt>Install directory</dt><dd id="global-stack-dir">–</dd></div>
-            </dl>
-            <label class="inline">Source
-              <input id="global-repo" value="Shudan10/Home" size="30">
-            </label>
-            <label class="inline">Branch or tag
-              <input id="global-ref" value="main" size="16">
-            </label>
-            <div class="row">
-              <button id="global-check-btn" class="ghost">Check for update</button>
-              <button id="global-update-btn" class="primary">Update the panel</button>
-            </div>
-            <p class="status-line" id="global-check-status"><span class="status-dot"></span><span class="status-body"><span class="status-head">Checked against GitHub every hour. Check for update asks right now.</span></span></p>
-            <p class="hint">
-              The panel goes offline for a minute or two while it rebuilds. This
-              page will say so and come back on its own.
-            </p>
-            <div id="global-update-result" class="verdict" hidden></div>
-          </article>
-
-          <!-- Every app's Check and Update in one place. The rows drive the
-               same buttons as each app's own Updates tab, so the two can
-               never say different things. -->
-          <article class="card span2">
-            <h3>Update the apps</h3>
-            <p class="muted">
-              Each app checked and updated from here, the same as its own
-              Updates tab. Updates line up in the Update Queue and run one at a
-              time; your data is kept, and an update that fails leaves the app
-              running as it was.
-            </p>
-            <div class="row">
-              <button type="button" id="apps-check-all" class="ghost">Check all apps</button>
-              <button type="button" id="apps-update-all" class="primary" disabled>Update all</button>
-            </div>
-            <div class="app-updates" id="app-updates"></div>
-          </article>
-        </div>
-      </div>
-
-      <div id="sub-global-password" class="subtab">
+      <div id="sub-global-password" class="subtab active">
         <div class="grid">
           <article class="card span2" id="password-card">
             <h3>Admin password</h3>
@@ -1834,10 +834,9 @@
             <p class="hint">
               This panel drives the Docker daemon, which is root on this machine,
               and it listens on your whole network so you can open it from a phone
-              or a laptop. The password is what makes that safe, and it is required
-              before the panel itself can go on a domain. Saving restarts the
-              panel, which takes a few seconds; the tunnel and every app keep
-              running throughout.
+              or a laptop. The password is what makes that safe. Saving restarts
+              the panel, which takes a few seconds; the server keeps running
+              throughout.
             </p>
             <p class="hint" id="password-result" hidden></p>
           </article>
@@ -1863,6 +862,12 @@
         </div>
       </div>
 
+      <div id="sub-global-uninstall" class="subtab">
+        <div class="grid">
+          <article class="card span2 uninstall-card" data-uninstall="minecraft"></article>
+        </div>
+      </div>
+
       <div id="sub-global-remove" class="subtab">
         <div class="grid">
           <article class="card span2 danger-zone">
@@ -1873,7 +878,7 @@
               with anything else you run on it.
             </p>
             <ul class="plain">
-              <li>Every file, photo and calendar stored in Nextcloud goes with it.</li>
+              <li>Every world on the server goes with it.</li>
               <li>Base images shared with your other projects are skipped
                 automatically rather than pulled out from under them.</li>
               <li>One small helper image (<code>docker:cli</code>) is fetched to do
