@@ -73,9 +73,7 @@ class JobRunner extends EventEmitter {
          * This used to merge on the job's name, and a name is a label, not an
          * intent. Two worlds uploaded back to back were both "Add a Minecraft
          * world", so the second replaced the first: one world was never
-         * imported and its upload sat in the temp folder. Two names published
-         * for Nextcloud were both "Publishing Nextcloud", and only the second
-         * was ever made. Only a caller knows when a repeat is truly the same
+         * imported and its upload sat in the temp folder. Only a caller knows when a repeat is truly the same
          * request -- a settings apply that reads the saved settings when it
          * runs, a start asked for twice -- so only a caller can say.
          *

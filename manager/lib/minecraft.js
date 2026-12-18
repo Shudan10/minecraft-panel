@@ -681,7 +681,7 @@ export async function importWorld({ source, suggestedName, onLine = () => {} }) 
     }
     const name = captured.find((l) => l.startsWith('QSH_WORLD='))?.slice('QSH_WORLD='.length);
     if (!name) throw new Error('The copy finished without saying what it added.');
-    onLine(`Added "${name}". The Worlds tab switches to it.`);
+    onLine(`Added "${name}". The Worlds page switches to it.`);
     return { name };
 }
 

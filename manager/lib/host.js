@@ -16,7 +16,7 @@ import { STACK_LOCAL } from './paths.js';
  * Not `/`. This process is inside a container, so the container's own root
  * filesystem is a number nobody cares about. The stack directory is a bind
  * mount of a real host path, so measuring that measures the host disk -- which
- * is the one that fills up when Nextcloud fills up.
+ * is the one that fills up when the worlds and backups grow.
  *
  * `df` rather than a statfs binding: it is in the image already and its POSIX
  * output is stable, whereas Node's filesystem-stats API has moved between

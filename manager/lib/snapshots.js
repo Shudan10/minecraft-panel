@@ -1,35 +1,29 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadManagerConfig, saveManagerConfig } from './store.js';
-import { docker, pipeDocker, containerState, JELLYFIN_CONTAINER, MEALPLAN_CONTAINER, MINECRAFT_CONTAINER, NEXTCLOUD_CONTAINER } from './dockerctl.js';
-import { IMAGE, DRIVE_GUARD, DRIVE_GONE, MAX_DELETES, briefError, checkDestination, loadBackupConfig, saveBackupConfig, backupSources, resolveDataVolume, run as copyNextcloudFiles } from './backup.js';
+import { docker, containerState, MINECRAFT_CONTAINER } from './dockerctl.js';
+import { IMAGE, DRIVE_GUARD, DRIVE_GONE, briefError, checkDestination, loadBackupConfig } from './drive.js';
 import { STACK_HOST, STACK_LOCAL } from './paths.js';
 import { rcon } from './minecraft.js';
 import { cancelRequested } from './jobs.js';
 
 /**
- * Dated copies of each app's own data, kept on the backup drive, and putting
- * one of them back.
+ * Dated copies of the Minecraft server's data and of the panel's own settings,
+ * kept on the backup drive, and putting one of them back.
  *
- * Nextcloud's files are the exception: 83 GB as an archive every night would
- * fill the drive in a week. They are copied by backup.js instead, as a plain
- * folder that only takes what changed, straight after Nextcloud's database in
- * the same run -- so at 3 AM everything Nextcloud is copied together. What makes an
- * app the app -- Nextcloud's database, Jellyfin's users and watch history, the
- * Minecraft world, the panel's own settings -- is small by comparison and only
- * useful whole and from one moment: a database copied while it was being
- * written is not a backup of anything. So each of these is an archive made
- * from a still moment, once a night, and a few of them are kept so that a
+ * A world is only useful whole and from one moment: one copied while the
+ * server was writing it is not a backup of anything. So each is an archive
+ * made from a still moment, once a night, and a few of them are kept so that a
  * mistake noticed the day after can still be undone.
  *
- * Everything lives on the drive, under one folder, one folder per app and one
- * per copy, each with a manifest.json saying what it is. Nothing about the
+ * Everything lives on the drive, under one folder, one folder per service and
+ * one per copy, each with a manifest.json saying what it is. Nothing about the
  * copies is remembered anywhere else, deliberately: a machine that has been
  * reinstalled from nothing finds them by looking at the drive, which is the
  * moment they matter most.
  */
 
-/** The folder on the drive, beside the copy of Nextcloud's files. */
+/** The folder on the drive. */
 export const ROOT = 'Home Server backups';
 
 /*
@@ -39,52 +33,8 @@ export const ROOT = 'Home Server backups';
  * folder): "." for all of it. `exclude` is what is left out of an archive and
  * left alone on a restore -- caches and downloads the app rebuilds by itself,
  * which would make every copy bigger and slower for nothing.
- *
- * Nextcloud's program files are not taken: the image puts them back
- * on every start. Its config, the apps installed from the app store, the
- * theme, and the database are what an install cannot recreate.
  */
 export const SERVICES = [
-    {
-        key: 'nextcloud',
-        label: 'Nextcloud',
-        what: 'The database and settings behind your files: users, shares, calendars, contacts and installed apps. Saved as dated copies the Restore tab can put back. Your files themselves are mirrored separately, below.',
-        volume: 'quickstart-home-nextcloud-data',
-        items: ['config', 'custom_apps', 'themes'],
-        exclude: [],
-        app: NEXTCLOUD_CONTAINER,
-        db: 'quickstart-home-nextcloud-db',
-    },
-    {
-        key: 'jellyfin',
-        label: 'Jellyfin',
-        what: 'Users, watch history, libraries and artwork. Not the films and shows themselves, which are in Nextcloud. Jellyfin stops for about a minute while it is copied.',
-        volume: 'quickstart-home-jellyfin-config',
-        items: ['.'],
-        exclude: ['./log'],
-        app: JELLYFIN_CONTAINER,
-        // SQLite, open and being written while it runs. Stopped, its files are
-        // a database; running, they are a database and a journal that may or
-        // may not agree.
-        stopWhileCopying: true,
-    },
-    {
-        key: 'mealplan',
-        label: 'Family Hub',
-        what: 'The family, every event, chore, week, recipe and shopping list, and its settings. Family Hub stops for a few seconds while it is copied.',
-        volume: 'quickstart-home-mealplan-data',
-        items: ['.'],
-        // A file part way through being saved: written as <name>.<pid>.tmp and
-        // then renamed over the real one. Caught mid-save it is half a file,
-        // and a restore would put it back beside the whole one.
-        exclude: ['./*.tmp'],
-        app: MEALPLAN_CONTAINER,
-        // Each file is replaced whole, but they are separate files: a copy
-        // taken while it runs can have a chore marked done in tasks.json from
-        // one moment and the calendar in events.json from the next. Stopped,
-        // they are one moment, for the cost of a few seconds at 3 AM.
-        stopWhileCopying: true,
-    },
     {
         key: 'minecraft',
         label: 'Minecraft',
@@ -100,7 +50,7 @@ export const SERVICES = [
     {
         key: 'panel',
         label: 'Panel settings',
-        what: 'The panel\'s passwords and every app\'s settings, the Cloudflare and Mullvad connections (.env and conf). Anyone holding the drive can read these.',
+        what: 'The panel\'s password and the server\'s settings (.env and conf). Anyone holding the drive can read these.',
         hostDir: STACK_HOST,
         items: ['.env', 'conf'],
         exclude: [],
@@ -110,16 +60,13 @@ export const SERVICES = [
 const byKey = new Map(SERVICES.map((s) => [s.key, s]));
 export const serviceFor = (key) => byKey.get(key) ?? null;
 
-/** Nextcloud's files: not a service with dated copies, but a mirror of its own. See copyFiles. */
-export const FILES_KEY = 'nextcloud-files';
-
 // ------------------------------------------------------------------ config ---
 
 export const NIGHTLY_HOUR = 3;
 /*
  * A night that started late still gets its copy -- the machine was off at 3,
  * or the panel was restarting -- but not one that would start mid-morning,
- * stopping Jellyfin while somebody is watching it.
+ * while somebody is playing.
  */
 const NIGHTLY_UNTIL = 6;
 
@@ -155,12 +102,12 @@ export function validateSnapshotConfig(input = {}) {
     if ('enabled' in input) out.enabled = Boolean(input.enabled);
     if ('keep' in input) {
         const keep = Number(input.keep);
-        if (!Number.isInteger(keep) || keep < 0 || keep > 30) errors.push('Keep between 0 and 30 copies of each app.');
+        if (!Number.isInteger(keep) || keep < 0 || keep > 30) errors.push('Keep between 0 and 30 copies of each.');
         else out.keep = keep;
     }
     if (input.services && typeof input.services === 'object') {
         out.services = {};
-        for (const key of [...SERVICES.map((s) => s.key), FILES_KEY]) {
+        for (const key of SERVICES.map((s) => s.key)) {
             if (key in input.services) out.services[key] = Boolean(input.services[key]);
         }
     }
@@ -210,9 +157,7 @@ const ID_RE = /^([a-z]+)\/(\d{4}-\d{2}-\d{2}_\d{6})(_before-restore)?$/;
  * and link to the rest. The Update Queue's copy lives only in memory and only
  * for the last ten jobs; these outlast both.
  *
- * rsync's progress lines are left out. They are most of what it prints, they
- * say nothing once the copy is over, and with them a night's log was
- * thousands of lines of "12,878,868,891B 17% 51.3MB/s".
+ * Progress lines are left out: they say nothing once the copy is over.
  */
 export const LOG_DIR = path.join(STACK_LOCAL, 'logs', 'backups');
 const KEEP_LOGS = 60;
@@ -290,9 +235,8 @@ export function readLog(name) {
 }
 
 /*
- * A result as the page shows it: a sentence. Results saved before errors
- * were shortened carry rsync's progress in them, and are cleaned the same
- * way on the way out rather than left to fill the row.
+ * A result as the page shows it: a sentence, with any progress output cleaned
+ * out on the way rather than left to fill the row.
  */
 function tidy(text) {
     if (!text) return text;
@@ -335,7 +279,7 @@ function driveError(err) {
     return err;
 }
 
-/** Which of the services' volumes exist: an app never installed has nothing to copy. */
+/** Which of the services' volumes exist: a server never installed has nothing to copy. */
 async function existingVolumes() {
     try {
         const { stdout } = await docker(['volume', 'ls', '--format', '{{.Name}}'], { timeoutMs: 20_000 });
@@ -389,7 +333,6 @@ export async function listCopies() {
             createdAt: manifest.createdAt ?? null,
             kind: manifest.kind ?? (m[3] ? 'before-restore' : 'manual'),
             bytes: Number(kb) * 1024,
-            hasDatabase: Boolean(manifest.database),
         });
     }
     for (const list of Object.values(out)) list.sort((a, b) => (a.id < b.id ? 1 : -1));
@@ -398,24 +341,9 @@ export async function listCopies() {
 
 // ----------------------------------------------------------------- backup ---
 
-async function dumpDatabase(s, target, file, onLine) {
-    if (!(await containerState(s.db)).running) {
-        throw new Error(`${s.label}'s database is not running, so it cannot be copied. Start ${s.label} first.`);
-    }
-    // In the database's own container, with the root password it already
-    // has; the panel never holds it. One transaction, so the dump is the
-    // database at one instant while Nextcloud carries on.
-    const dump = [
-        'exec', s.db, 'sh', '-c',
-        'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb-dump -uroot --single-transaction --quick --routines --triggers --events --add-drop-database --databases nextcloud',
-    ];
-    const write = onDrive(target, 'set -o pipefail\ngzip -c > "$b/$1"', [file], { interactive: true });
-    await pipeDocker(dump, write, { onLine, timeoutMs: 2 * 60 * 60_000 });
-}
-
 async function archive(s, target, file, onLine) {
-    // Only what exists is archived -- an older Nextcloud may have no themes
-    // folder -- and the exclusions go in as a file of patterns.
+    // Only what exists is archived -- a panel that has never saved a setting
+    // may have no conf folder yet -- and the exclusions go in as a file of patterns.
     const script = [
         'set -o pipefail',
         'out="$b/$1"; printf "%s\\n" "$2" > /tmp/exclude; shift 2',
@@ -433,8 +361,8 @@ async function archive(s, target, file, onLine) {
 }
 
 /**
- * Runs `fn` with the service holding still: Jellyfin stopped, Minecraft not
- * saving. Whatever was paused is resumed however `fn` ends.
+ * Runs `fn` with the service holding still: Minecraft not saving. Whatever
+ * was paused is resumed however `fn` ends.
  */
 async function heldStill(s, onLine, fn) {
     const running = s.app ? (await containerState(s.app)).running : false;
@@ -478,10 +406,6 @@ async function copyService(s, target, { kind, onLine }) {
     // leaves a .partial nobody lists rather than a copy that looks fine.
     await docker(onDrive(target, 'rm -rf "$b/$1"; mkdir -p "$b/$1"', [work]), { timeoutMs: 60_000 });
     try {
-        if (s.db) {
-            onLine(`${s.label}: copying the database...`);
-            await dumpDatabase(s, target, `${work}/database.sql.gz`, onLine);
-        }
         onLine(`${s.label}: copying its files...`);
         await heldStill(s, onLine, () => archive(s, target, `${work}/files.tar.gz`, onLine));
 
@@ -491,7 +415,7 @@ async function copyService(s, target, { kind, onLine }) {
             label: s.label,
             kind,
             createdAt: now.toISOString(),
-            database: s.db ? 'database.sql.gz' : null,
+            database: null,
             files: 'files.tar.gz',
             items: s.items,
         };
@@ -529,7 +453,7 @@ async function prune(s, target, keep, onLine) {
 }
 
 /**
- * Removes, for every app, the copies beyond what is kept now. Run when the
+ * Removes, for each service, the copies beyond what is kept now. Run when the
  * number is lowered, after the page has listed what will go and been told
  * yes, rather than leaving it for the next night to do unseen.
  */
@@ -540,38 +464,12 @@ export async function removeExtraCopies({ onLine = () => {} } = {}) {
         if (cancelRequested()) break;
         await prune(s, target, keep, onLine);
     }
-    onLine(keep ? `Done. Each app keeps at most ${keep} cop${keep === 1 ? 'y' : 'ies'}.` : 'Done. No dated copies are left on the drive.');
+    onLine(keep ? `Done. Each keeps at most ${keep} cop${keep === 1 ? 'y' : 'ies'}.` : 'Done. No dated copies are left on the drive.');
 }
 
 /**
- * Nextcloud's files: the mirror, a step of its own beside the database copy.
- * Its record of how it went is kept by backup.js, and the page shows it on a
- * row of its own. It reads the files straight from where Nextcloud keeps them,
- * so it runs whether or not Nextcloud is.
- */
-const FILES_LABEL = 'Nextcloud files';
-
-async function filesPresent() {
-    if (!backupSources().length) await resolveDataVolume();
-    return backupSources().length > 0;
-}
-
-async function copyFiles(onLine, { allowDeletes = false, logName = null } = {}) {
-    onLine(`${FILES_LABEL}: mirroring them (only what changed since last time)...`);
-    try {
-        await copyNextcloudFiles(onLine, { allowDeletes, logName });
-    } catch (err) {
-        const said = briefError(err);
-        saveBackupConfig({ lastRunAt: new Date().toISOString(), lastOk: false, lastResult: said, lastStats: null, lastLog: logName });
-        throw new Error(said);
-    }
-}
-
-/**
- * Copies every service that is switched on and installed (or just `only`),
- * and mirrors Nextcloud's files when that is switched on (or `only` is
- * FILES_KEY). One failing does not stop the rest; the job fails at the end,
- * naming them.
+ * Copies every service that is switched on and installed (or just `only`).
+ * One failing does not stop the rest; the job fails at the end, naming them.
  */
 export async function backUp(opts = {}) {
     const log = openLog(opts.kind === 'nightly' ? 'nightly backup' : opts.only ? `backup ${opts.only}` : 'backup');
@@ -586,57 +484,24 @@ export async function backUp(opts = {}) {
     }
 }
 
-async function backUpEach({ kind = 'manual', only = null, allowDeletes = false, onLine = () => {}, logName = null } = {}) {
+async function backUpEach({ kind = 'manual', only = null, onLine = () => {}, logName = null } = {}) {
     const target = await driveTarget();
     const cfg = loadSnapshotConfig();
     const volumes = await existingVolumes();
-    // Keeping none means no dated copies at all; Nextcloud's files are still
-    // mirrored, since that folder is not a copy that piles up.
-    const noCopies = cfg.keep === 0;
-    if (noCopies && only && only !== FILES_KEY) {
-        throw new Error('Dated copies are switched off (keep the last 0), so there is nothing to back up for this app.');
+    // Keeping none means no dated copies at all.
+    if (cfg.keep === 0) {
+        if (only) throw new Error('Dated copies are switched off (keep the last 0), so there is nothing to back up.');
+        onLine('Dated copies are switched off (keep the last 0), so nothing is backed up.');
+        return { copied: 0 };
     }
-    let chosen = only ? [serviceFor(only)].filter(Boolean) : SERVICES.filter((s) => isIncluded(cfg, s.key));
-    const wantFiles = only ? only === FILES_KEY : isIncluded(cfg, FILES_KEY);
-    if (noCopies) {
-        chosen = [];
-        if (wantFiles) onLine('Dated copies are switched off (keep the last 0), so only Nextcloud\'s files are mirrored.');
-    }
-    if (only === FILES_KEY && !(await filesPresent())) throw new Error('Nextcloud is not installed, so there are no files to mirror.');
-
-    // The mirror goes straight after Nextcloud's database, as it always has,
-    // or first when the database is not being copied.
-    const steps = chosen.map((s) => ({ s }));
-    if (wantFiles && (await filesPresent())) {
-        const at = steps.findIndex((step) => step.s.key === 'nextcloud');
-        steps.splice(at + 1, 0, { files: true });
-    }
+    const chosen = only ? [serviceFor(only)].filter(Boolean) : SERVICES.filter((s) => isIncluded(cfg, s.key));
 
     const failed = [];
     let copied = 0;
-    let mirrored = false;
 
-    for (const step of steps) {
+    for (const s of chosen) {
         // Cancel ends the step that is running; this is what stops the rest.
         if (cancelRequested()) break;
-        if (step.files) {
-            onLine(`\n> ${FILES_LABEL}`);
-            try {
-                await copyFiles(onLine, { allowDeletes, logName });
-                onLine(`${FILES_LABEL}: done.`);
-                mirrored = true;
-            } catch (err) {
-                if (cancelRequested()) {
-                    onLine(`${FILES_LABEL}: cancelled. What was already copied stays; nothing was removed.`);
-                    break;
-                }
-                onLine(`${FILES_LABEL}: failed. ${err.message}`);
-                failed.push(FILES_LABEL);
-                if (/drive went away|not on a drive of its own/.test(err.message)) break;
-            }
-            continue;
-        }
-        const { s } = step;
         if (!isPresent(s, volumes)) {
             if (only) throw new Error(`${s.label} is not installed, so there is nothing to back up.`);
             continue;
@@ -666,77 +531,16 @@ async function backUpEach({ kind = 'manual', only = null, allowDeletes = false, 
         }
     }
     if (failed.length) throw new Error(`Could not back up ${failed.join(', ')}. The log says why.`);
-    const said = [
-        copied ? `Backed up ${copied} app${copied === 1 ? '' : 's'} to ${loadBackupConfig().destination}/${ROOT}.` : '',
-        mirrored ? 'Nextcloud\'s files are mirrored to the drive.' : '',
-    ].filter(Boolean);
-    onLine(`\n${said.join(' ') || 'Nothing to do: nothing is switched on to back up.'}`);
-    return { copied, mirrored };
+    onLine(`\n${copied ? `Backed up ${copied} item${copied === 1 ? '' : 's'} to ${loadBackupConfig().destination}/${ROOT}.` : 'Nothing to do: nothing is switched on to back up.'}`);
+    return { copied };
 }
 
 // ---------------------------------------------------------------- restore ---
 
-async function waitForDatabase(s, onLine) {
-    if (!(await containerState(s.db)).running) {
-        onLine(`Starting ${s.label}'s database...`);
-        await docker(['start', s.db], { timeoutMs: 120_000 });
-    }
-    for (let i = 0; i < 60; i++) {
-        try {
-            await docker(['exec', s.db, 'sh', '-c', 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-admin -uroot ping'], { timeoutMs: 15_000 });
-            return;
-        } catch {
-            await new Promise((r) => setTimeout(r, 2000));
-        }
-    }
-    throw new Error(`${s.label}'s database did not come up, so nothing was restored into it.`);
-}
-
-const occ = (s, args, opts) => docker(['exec', '-u', 'www-data', s.app, 'php', 'occ', ...args], opts);
-
-async function waitForOcc(s) {
-    for (let i = 0; i < 100; i++) {
-        try {
-            const { stdout } = await occ(s, ['status', '--output=json'], { timeoutMs: 30_000 });
-            if (JSON.parse(stdout.trim()).installed === true) return true;
-        } catch {
-            /* still starting, or upgrading itself */
-        }
-        await new Promise((r) => setTimeout(r, 3000));
-    }
-    return false;
-}
-
-/**
- * Puts files the copy on the drive has, and Nextcloud does not, back where they
- * were. Never overwrites: a file that is there now is newer than the copy or
- * the same as it. Owned like the folder it goes into, because the drive is
- * usually NTFS and remembers no owners at all.
- */
-async function putBackFiles(onLine) {
-    await resolveDataVolume();
-    const cfg = loadBackupConfig();
-    const files = await checkDestination(cfg.destination);
-    for (const src of backupSources()) {
-        const name = src.split('/').filter(Boolean).pop() || 'root';
-        onLine(`\n> Putting back files missing from ${src}`);
-        const script = [
-            DRIVE_GUARD,
-            'from="/dest-root/${1:+$1/}$2"',
-            '[ -d "$from" ] || { echo "There is no copy of this folder on the drive."; exit 0; }',
-            'rsync -a --ignore-existing --info=stats1 --chown="$(stat -c %u:%g /dst)" --exclude=lost+found "$from/" /dst/',
-        ].join('\n');
-        await docker(
-            ['run', '--rm', '-v', `${src}:/dst`, '-v', `${files.anchor}:/dest-root:ro`, '-v', '/:/host:ro', IMAGE, 'sh', '-c', `set -eu\n${script}`, 'sh', files.rest, name],
-            { onLine, timeoutMs: 12 * 60 * 60_000 },
-        );
-    }
-}
-
 async function unpack(s, target, id, onLine) {
     // Whole-volume services lose everything but what the archive leaves out
-    // (caches, logs), then take the archive. Nextcloud loses only the
-    // folders the archive has, so its program files stay.
+    // (caches, logs), then take the archive. The panel's settings lose only
+    // the items the archive has, so the rest of the install folder stays.
     const whole = s.items.includes('.');
     const script = [
         'src="$b/$1/files.tar.gz"; printf "%s\\n" "$2" > /tmp/exclude; shift 2',
@@ -780,7 +584,7 @@ export async function restore(opts) {
     }
 }
 
-async function restoreOne({ id, putBack = false, saveFirst = true, onLine = () => {}, restartPanel = async () => {} }) {
+async function restoreOne({ id, saveFirst = true, onLine = () => {}, restartPanel = async () => {} }) {
     const m = ID_RE.exec(String(id ?? ''));
     const s = m && serviceFor(m[1]);
     if (!s) throw new Error('That is not a backup this panel made.');
@@ -813,16 +617,8 @@ async function restoreOne({ id, putBack = false, saveFirst = true, onLine = () =
     }
 
     try {
-        if (s.db && copy.hasDatabase) {
-            await waitForDatabase(s, onLine);
-            onLine('Putting the database back...');
-            const read = onDrive(target, 'set -o pipefail\ngunzip -c "$b/$1/database.sql.gz"', [id], { readOnly: true });
-            const load = ['exec', '-i', s.db, 'sh', '-c', 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot'];
-            await pipeDocker(read, load, { onLine, timeoutMs: 4 * 60 * 60_000 });
-        }
         onLine('Putting the files back...');
         await unpack(s, target, id, onLine);
-        if (putBack && s.key === 'nextcloud') await putBackFiles(onLine);
     } catch (err) {
         // Started again either way: a half-restored app that is running says
         // what is wrong with it, one left stopped only says it is stopped.
@@ -836,30 +632,11 @@ async function restoreOne({ id, putBack = false, saveFirst = true, onLine = () =
         return { id };
     }
 
-    if (wasRunning || s.db) {
+    if (wasRunning) {
         onLine(`Starting ${s.label}...`);
         await docker(['start', s.app], { timeoutMs: 120_000 });
     }
 
-    if (s.db) {
-        onLine(`Waiting for ${s.label} to come up...`);
-        if (await waitForOcc(s)) {
-            // A copy made while an update was running would come back in
-            // maintenance mode, with every page saying so.
-            await occ(s, ['maintenance:mode', '--off'], { timeoutMs: 60_000 }).catch(() => {});
-            // Tells phones and the desktop client their copy is out of date,
-            // so they ask again rather than trusting what they had.
-            await occ(s, ['maintenance:data-fingerprint'], { timeoutMs: 60_000 }).catch(() => {});
-            // Files changed since the copy are on disk but not in the restored
-            // database; a scan is what makes Nextcloud see them again.
-            onLine('Checking every file against the restored database. This can take a few minutes...');
-            await occ(s, ['files:scan', '--all'], { onLine, timeoutMs: 6 * 60 * 60_000 }).catch((err) =>
-                onLine(`The file check did not finish: ${err.message}`),
-            );
-        } else {
-            onLine(`${s.label} has not finished starting. Its own page shows how it is getting on.`);
-        }
-    }
     onLine(`\n${s.label} is restored.`);
     return { id };
 }
@@ -883,28 +660,6 @@ export async function status() {
             included: isIncluded(cfg, s.key),
             last: cfg.last[s.key] ? { ...cfg.last[s.key], result: tidy(cfg.last[s.key].result) } : null,
         })),
-        files: { ...filesStatus(), included: isIncluded(cfg, FILES_KEY), present: backupSources().length > 0 },
-    };
-}
-
-function filesStatus() {
-    const b = loadBackupConfig();
-    return {
-        hasFiles: backupSources().length > 0,
-        lastRunAt: b.lastRunAt,
-        lastStartedAt: b.lastStartedAt ?? null,
-        lastStats: b.lastStats ?? null,
-        lastLog: b.lastLog ?? null,
-        lastOk: b.lastOk,
-        lastSkipped: b.lastSkipped ?? 0,
-        lastError: b.lastOk === false ? tidy(b.lastResult) : null,
-        heldDeletes: b.heldDeletes ?? 0,
-        maxDeletes: MAX_DELETES,
-        // Where on the drive the copy goes: the folder a mirror is in charge
-        // of, named on the page so nobody has to guess what it would remove.
-        folders: b.destination
-            ? backupSources().map((src) => `${b.destination}/${src.split('/').filter(Boolean).pop() || 'root'}`)
-            : [],
     };
 }
 

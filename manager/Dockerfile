@@ -7,16 +7,16 @@ FROM node:22-alpine
 # buildx is not optional: `docker compose build` drives BuildKit, and app
 # Dockerfiles are free to use BuildKit-only features (multi-stage selection from
 # TARGETARCH, cache mounts) that the classic builder does not provide.
+#
+# The backups also run in throwaway containers made from this image, because it
+# is the one image certainly present -- pulling something would make a backup
+# depend on the network reaching a registry.
 RUN apk add --no-cache \
     docker-cli \
     docker-cli-compose \
     docker-cli-buildx \
     curl \
     ca-certificates \
-    # The backup copies run rsync in a throwaway container built from this
-    # image, because it is the one image certainly present -- pulling something
-    # would make a backup depend on the network reaching a registry.
-    rsync \
     # Unpacks uploaded Minecraft worlds. BusyBox has an unzip of its own, but
     # it cannot read zip64 archives, which is what a world over 4 GB comes as.
     unzip \

@@ -16,7 +16,7 @@ import { compose, docker, containerState } from './dockerctl.js';
  *   installed       the container exists. The switch starts and stops it, and
  *                   stopping keeps everything: the container, its data, the
  *                   image it took a while to build.
- *   uninstalled     asked for explicitly, on its own tab, and it takes the data
+ *   uninstalled     asked for explicitly, under Panel settings, and it takes the data
  *                   with it. Nothing else in here removes a volume.
  */
 
@@ -26,55 +26,10 @@ import { compose, docker, containerState } from './dockerctl.js';
  * getting it wrong deletes somebody else's data.
  */
 export const UNITS = {
-    nextcloud: {
-        label: 'Nextcloud',
-        profile: 'nextcloud',
-        services: ['nextcloud-db', 'nextcloud-redis', 'nextcloud-imaginary', 'nextcloud'],
-        containers: [
-            'quickstart-home-nextcloud',
-            'quickstart-home-nextcloud-db',
-            'quickstart-home-nextcloud-redis',
-            'quickstart-home-nextcloud-imaginary',
-        ],
-        // The container that decides whether this is installed. A dependency
-        // being absent is a broken install; this one being absent is no install.
-        primary: 'quickstart-home-nextcloud',
-        volumes: ['quickstart-home-nextcloud-data', 'quickstart-home-nextcloud-db-data'],
-        images: ['quickstart-home/nextcloud'],
-        buildable: ['nextcloud'],
-        data: 'every file, photo and calendar stored in it',
-    },
-    jellyfin: {
-        label: 'Jellyfin',
-        profile: 'jellyfin',
-        services: ['jellyfin'],
-        containers: ['quickstart-home-jellyfin'],
-        primary: 'quickstart-home-jellyfin',
-        // Its own state only. The media is a read-only bind mount of a host
-        // directory, so it is not a volume and nothing here can remove it --
-        // which is the point: uninstalling a media server must not be a way to
-        // delete somebody's films.
-        volumes: ['quickstart-home-jellyfin-config', 'quickstart-home-jellyfin-cache'],
-        // Pulled, not built here, and the tag is shared with anyone else
-        // running Jellyfin on this machine. Never removed.
-        images: [],
-        buildable: [],
-        pullable: ['jellyfin'],
-        data: 'its library database, artwork and settings. Your media files are untouched: they live on your disk and are only ever mounted read-only',
-    },
-    mealplan: {
-        label: 'Family Hub',
-        profile: 'mealplan',
-        services: ['mealplan'],
-        containers: ['quickstart-home-mealplan'],
-        primary: 'quickstart-home-mealplan',
-        volumes: ['quickstart-home-mealplan-data'],
-        images: ['quickstart-home/mealplan'],
-        buildable: ['mealplan'],
-        data: 'the family, the calendar, the chores, the meal library and every week that has been planned',
-    },
     minecraft: {
         label: 'Minecraft',
+        // The page the sidebar's switch and health dot belong to.
+        tab: 'server',
         profile: 'minecraft',
         services: ['minecraft'],
         containers: ['quickstart-home-minecraft'],
@@ -225,7 +180,7 @@ export async function uninstall(key, { keepData = false, onLine = () => {} } = {
 
     onLine(
         `${unit.label} removed: ${removed.containers.length} container(s), ${removed.volumes.length} volume(s), ` +
-            `${removed.images.length} image(s). It can be installed again from its tab.`,
+            `${removed.images.length} image(s). It can be installed again from the Server page.`,
     );
     return removed;
 }

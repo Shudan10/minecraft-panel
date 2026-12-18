@@ -1,7 +1,4 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { docker } from './dockerctl.js';
-import { STACK_LOCAL } from './paths.js';
 import * as apps from './apps.js';
 import * as lifecycle from './lifecycle.js';
 import * as selfservice from './selfservice.js';
@@ -30,24 +27,13 @@ function panelSource() {
     return { repo: last?.repo || selfservice.STACK_REPO, ref: last?.ref || 'main' };
 }
 
-/**
- * Whether Family Hub's files are missing from the stack directory.
- *
- * It moved into this repository, and the update that brought that news was run
- * by the panel before it, whose list of folders to copy had no familyhub/ in
- * it. One more update, run by this panel, brings it -- so until then the panel
- * is not up to date, whatever the commit says.
- */
-const familyHubMissing = () => !fs.existsSync(path.join(STACK_LOCAL, 'familyhub'));
-const FAMILY_HUB_NOTE = 'Family Hub moved into the control panel. Update the panel once more to bring its files in and rebuild it.';
-
 function notePanel(r) {
     const last = selfservice.lastUpdate();
     if (r.upToDate === true) return found.delete('panel');
 
     const behind = r.compare?.behind ? ` · ${r.compare.behind} commit${r.compare.behind === 1 ? '' : 's'} behind` : '';
     let head = 'Control panel update available';
-    let detail = r.unfinished || `${r.latest.shortSha}${behind}\n${r.latest.message}`;
+    let detail = `${r.latest.shortSha}${behind}\n${r.latest.message}`;
     if (last && !last.ok) {
         head = 'The last control panel update failed';
         detail = last.error || 'No reason was recorded.';
@@ -62,8 +48,7 @@ function notePanel(r) {
         id: r.latest.sha,
         head,
         detail,
-        tab: 'global',
-        subtab: 'global-updates',
+        tab: 'updates',
         ...panelSource(),
     });
 }
@@ -89,20 +74,17 @@ function noteApp(name, r) {
         head: `${major ? 'Major ' : ''}${label} update available`,
         detail,
         major,
-        tab: name,
-        subtab: `${name}-updates`,
+        tab: 'updates',
     });
 }
 
 /**
- * The answer about one app. The Check button and the scan both come through
- * here, so the banner and the Updates tab cannot disagree.
+ * The answer about the server. The Check button and the scan both come through
+ * here, so the banner and the Updates page cannot disagree.
  */
 export async function checkApp(name) {
-    // Every app is made from a Docker Hub image: pulled as it is, or the base
-    // of the one built here. "Up to date" means built on what that tag points
-    // at now. Family Hub's own code comes with the panel, so it is the panel's
-    // update that brings a new version of that.
+    // The server is pulled as a Docker Hub image. "Up to date" means running
+    // what that tag points at now.
     const result = { kind: 'image', ...(await apps.checkBaseImage(name, docker)) };
     noteApp(name, result);
     return result;
@@ -115,13 +97,11 @@ export async function checkPanel({ repo, ref }) {
     // Only meaningful once something has recorded which commit is installed. A
     // failed update records the commit it was trying for, which is not installed.
     const known = installed?.ok && installed.repo === repo ? installed.sha : null;
-    const unfinished = familyHubMissing() ? FAMILY_HUB_NOTE : null;
     const result = {
         latest,
         installedSha: known || null,
-        upToDate: unfinished ? false : known ? known === latest.sha : null,
+        upToDate: known ? known === latest.sha : null,
         compare: known ? await selfservice.compareToInstalled({ repo, base: known, head: latest.sha }) : null,
-        unfinished,
     };
     const source = panelSource();
     if (source.repo === repo && source.ref === ref) notePanel(result);

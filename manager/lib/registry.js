@@ -1,11 +1,10 @@
 /*
  * What an image tag points at on Docker Hub right now, without pulling it.
  *
- * Nextcloud and Jellyfin both come from Docker Hub images that move under a
- * fixed tag -- `nextcloud:stable`, `jellyfin/jellyfin:latest` -- and nothing
- * else in the panel notices when they do. That is how Nextcloud sat on a PHP
- * with a published remote-code-execution fix for a week: the fix was out, the
- * tag had moved, and the Update button looked exactly as it always does.
+ * The Minecraft server comes from a Docker Hub image that moves under a fixed
+ * tag -- `itzg/minecraft-server:latest` -- and nothing else in the panel
+ * notices when it does. Without this the Update button looks exactly the same
+ * with a fix waiting upstream as without one.
  *
  * Docker Hub counts every manifest GET against an anonymous pull allowance
  * that the real pulls need too, so a check is careful with them. A HEAD of the
@@ -25,7 +24,7 @@ const INDEX_TYPES = [
 
 const ARCH = { x64: 'amd64', arm64: 'arm64', arm: 'arm' }[process.arch] ?? process.arch;
 
-/** "nextcloud:stable" -> { repo: "library/nextcloud", tag: "stable" }. Docker Hub only. */
+/** "alpine:3.21" -> { repo: "library/alpine", tag: "3.21" }. Docker Hub only. */
 export function parseImageRef(ref) {
     let rest = String(ref || '').trim();
     if (!rest) throw new Error('No image to check.');
@@ -65,23 +64,6 @@ async function get(path, auth, accept, method = 'GET') {
     }
     if (!res.ok) throw new Error(`Docker Hub returned ${res.status} for ${path}.`);
     return res;
-}
-
-/**
- * Whether a tag exists on Docker Hub. A HEAD, so it costs nothing against the
- * pull allowance; a 404 is "no", anything else that fails is thrown.
- */
-export async function tagExists(ref) {
-    const { repo, tag } = parseImageRef(ref);
-    const auth = await token(repo);
-    const res = await fetch(`${REGISTRY}/v2/${repo}/manifests/${encodeURIComponent(tag)}`, {
-        method: 'HEAD',
-        headers: { Authorization: `Bearer ${auth}`, Accept: INDEX_TYPES },
-        signal: AbortSignal.timeout(20_000),
-    });
-    if (res.status === 404) return false;
-    if (!res.ok) throw new Error(`Docker Hub returned ${res.status} for ${ref}.`);
-    return true;
 }
 
 /** Keyed by the tag's digest: one per image version, so it cannot go stale. */

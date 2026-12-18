@@ -32,33 +32,19 @@ export function killJob(jobId) {
 }
 
 const MANAGER_CONTAINER = process.env.MANAGER_CONTAINER || 'quickstart-home-manager';
-const TUNNEL_CONTAINER = process.env.TUNNEL_CONTAINER || 'quickstart-home-tunnel';
-const NEXTCLOUD_CONTAINER = process.env.NEXTCLOUD_CONTAINER || 'quickstart-home-nextcloud';
-const JELLYFIN_CONTAINER = process.env.JELLYFIN_CONTAINER || 'quickstart-home-jellyfin';
-const MEALPLAN_CONTAINER = process.env.MEALPLAN_CONTAINER || 'quickstart-home-mealplan';
 const MINECRAFT_CONTAINER = process.env.MINECRAFT_CONTAINER || 'quickstart-home-minecraft';
 
-export { MANAGER_CONTAINER, TUNNEL_CONTAINER, NEXTCLOUD_CONTAINER, JELLYFIN_CONTAINER, MEALPLAN_CONTAINER, MINECRAFT_CONTAINER };
+export { MANAGER_CONTAINER, MINECRAFT_CONTAINER };
 
 /**
  * Every container this stack can run, in the order worth reading them.
  *
  * This one list is both the Overview roll-call and the set of tiles on the Logs
  * page, so a container missing from here is a container with nowhere to read
- * its output -- which is exactly what happened to Jellyfin: it was added to the
- * compose file and the lifecycle units but not to this list, so it ran without
- * ever appearing on either page.
+ * its output.
  */
 export const STACK_CONTAINERS = [
-    { key: 'nextcloud', label: 'nextcloud', name: NEXTCLOUD_CONTAINER },
-    { key: 'nextcloud-db', label: 'nextcloud mariadb', name: 'quickstart-home-nextcloud-db' },
-    { key: 'nextcloud-redis', label: 'nextcloud redis', name: 'quickstart-home-nextcloud-redis' },
-    { key: 'nextcloud-imaginary', label: 'nextcloud previews', name: 'quickstart-home-nextcloud-imaginary' },
-    { key: 'jellyfin', label: 'jellyfin', name: JELLYFIN_CONTAINER },
-    { key: 'mealplan', label: 'family hub', name: MEALPLAN_CONTAINER },
     { key: 'minecraft', label: 'minecraft', name: MINECRAFT_CONTAINER },
-    { key: 'tunnel', label: 'cloudflare tunnel', name: TUNNEL_CONTAINER },
-    { key: 'mullvad', label: 'mullvad exit node', name: 'quickstart-home-mullvad' },
     { key: 'manager', label: 'control panel', name: MANAGER_CONTAINER },
 ];
 
@@ -76,8 +62,8 @@ export class CommandError extends Error {
  * How much of a command's output is kept once it has been streamed.
  *
  * Everything still goes to `onLine` as it arrives; this is only what is held
- * on to afterwards, for the caller and for the error. A `compose build` of
- * Nextcloud prints megabytes, all of it used to be kept, and when it failed all
+ * on to afterwards, for the caller and for the error. A `compose build` or a
+ * long pull prints megabytes, all of it used to be kept, and when it failed all
  * of it went into the error message -- which became the job's error, which went
  * into the history, the status poll and lastrun.json. The end of the output is
  * where the reason is, so the end is what is kept.
@@ -232,7 +218,7 @@ function composeFiles() {
 }
 
 /**
- * `profile: 'nextcloud'` is what makes an app's services visible to compose.
+ * `profile: 'minecraft'` is what makes the server's services visible to compose.
  * Everything optional sits behind a profile so that a bare `up -d` -- what the
  * installer runs -- starts the panel and nothing else.
  */
