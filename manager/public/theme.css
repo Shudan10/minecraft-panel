@@ -1,0 +1,349 @@
+/*
+ * Minecraft Panel theme. Loaded after style.css and changes only how things
+ * look: the inventory-screen grey for cards, stone buttons, black text fields,
+ * an XP-bar meter and a grass-and-dirt header.
+ *
+ * The textures are tiny 16x16 pixel-noise images generated for this panel
+ * (not taken from the game), drawn with image-rendering: pixelated so each
+ * pixel stays a crisp block at any size. The headings font is Pixelify Sans
+ * (SIL Open Font License, fonts/LICENSE.txt); body text keeps the system font
+ * because a pixel font at 14px is tiring to read for long.
+ *
+ * Two colour schemes live side by side: the content (cards, dialogs) is light
+ * inventory grey with dark text, and the frame around it (sidebar, top bar)
+ * is dark deepslate with light text. Each region redefines the same variables,
+ * so style.css's rules pick up the right colours without being rewritten.
+ */
+
+@font-face {
+    font-family: "Pixelify Sans";
+    src: url("fonts/pixelify-400.woff2") format("woff2");
+    font-weight: 400;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Pixelify Sans";
+    src: url("fonts/pixelify-700.woff2") format("woff2");
+    font-weight: 600 700;
+    font-display: swap;
+}
+
+/* One :root after style.css's, so it wins over both its light and dark sets. */
+:root {
+    color-scheme: light;
+    --tex-stone: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAABGUlEQVR42l1SMY7EMAicOBGhsVOl2HvK6v7/GXemwShSrphdFB2FFePJMAws7/evqgJw94gQkYhorbk7AFV1d54AIqIA6L0DAED0nJPPZEkuAgqAfd+Tj1cAZsYriZkBUP5lW2v8rrVSDIlJFBHF3VP3GIOliIiI3nuKATDn3FR1jJFdmhmZiCCUdXhuzI4xREREWIc1AdRa+YpvbJREAWyAJymTKC3eCGU2R8FkjoUZai6kpIAskl2mgelsybpkotx0xsxaa+zt00OSPd3gjETkPM/ee/pWa11fr5+IWNcVwHVdEXHf97Is+f/6DTM7jqPkCpE4cZxablGuVlHVXE+6zphznueJR9RaVfXjEpnITQ+eu2RmWecP8zX6P1PK/uQAAAAASUVORK5CYII=");
+    --tex-dirt: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAABV0lEQVR42l1SzWqDQBAeN6a60Q0aaQwU7aXHkhfpq/R5+mA556QElCKbdqMrq9AePjqVeJBhd2a+v/U+3t+IqG41EWkzEFF5yExvVSSJiIhMb1GoSCZx6BPR9TbiKFUb+vtMb7UZykOmIokZ01vTW/96G5M45A7G4bEiT5M4rFuNecEIRZ6Wh2yJg/VoUJFM1cb01ufdRm2KPMWfBaAblKBB8IWK5Ol8IaLT+bIkXTUdbqumq1stsB40+A+hRZ4uxaAQ4Mr6+JoBl9ZpM6xey+zrZkc37Xfb0c1umlUk3TS7aZbBWptBBmuc7Hdb4Xn+8eWpbjWbzQUnAwMAnsTh6vj8SERYHDysq6bb77ZumjEMKDfN3/34Q96nNuJO1vJdVE1X5ClyZKP9JY2q6cAB2d+9F/SI5UNgQzmsutVgz2kILOAxhlKRROSwhFn9a8AR+mAIRw5w1L/PYPJoizreSQAAAABJRU5ErkJggg==");
+    --tex-grass: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAACAklEQVR42k1QwaraQBQ9iSZxEicaBY3V5JWH70GLSFfddFMo9GP6Nf2OfkAXb9GF20KhLqUL61BNEN/kZYyGScrr4kLoMFwuZ+6ce84xPn15D2C/ze6X4UHkACaRv1knL172AXT9DgAA57ykpt31OweR88AlSMkLPTSjzdlvMx645kHkvGdPIp+m75chVQCbdULcm3WinjQA3rPN2QNmX1vnvFysPB64AJpt4TccRL7fZh93U96zX3131ZNuR+NApHKxCkQqJ5Gff048oMchVRaHw/7PjkghIBerQEDPHtB69zrWVZ0XZTQO8EObhjEa+I5t3YSDo1R5UXKP6ap+hqGrGkDrLuyVumKO9Tt5NA1DqstNOCh1fZSKe8yxLVVcATi25diWrup2HA773U52LgFIdVnOpyKVUl0C7gJQxZX6frdDeOvDm9vNLiXugLvPMBzbMg2De2yXnEYDv9d1G0nMsdqquMbhcJec4nBIefe7HeImHMByPs3OpVQXAK1FPLwJB7r6q6taV3X6mDu2TUpMw2CONRr4R6loLXMsMw6HIpXROCD65XxKZsgDAFpC1qW6tN7eTaJxkJ1LCoGyomQpx1JXdJljMcdqc4+JVHKPAaDa8DU7RSqp5x4zd8mJe6yZ4B6jb2SRe2z96w8A0qyKazvgriquFGKju0mGwP8p/gH6UR6BoAz1pwAAAABJRU5ErkJggg==");
+    --tex-button: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAA80lEQVR42m1SsYoFMQj0QgrBUrD0F/efUwqWwpZXDDfs23cWITE6Y2byc12XfIa7n3NExMzMbGaeV5tnM8OKagbyM2Nm3b0yU0QiAlnWIYMk8lUlIru7IwIAGCAzu/vZTAYzWwSYmaoCL4dBHVBmRlUXRnR33KkqH8qVz+vuBbBzDrLdjZ7Xu0FrZgvwLwVfDfMXIrKBSmr2uPt936oKASKiqqpqEQwYUJluYFRIbGaZuVQVeJkZEcB7dpITm0URuxvW4A4Mr+pzzqY4T79hJYpAwv16mo8VHn1rhVgYg7NWFf8FqdAJ/g0H/sWbGXfnX8TxF/vC8Hi1agNCAAAAAElFTkSuQmCC");
+    --tex-deepslate: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAABPElEQVR42k1SQW4EIQzzQkBiU8Sh6gP20P+/bQ4oIxKkHqyiyQGFZBxsZ16fz6+qAriua4xxXVdrzd0jQkRUda3l7qUUdwcgpZS1Fv6jtVZrZc7WuUbEGCN/f/+YGYCUEgAz23uvtXrve28APIm/7zsBEJFSSiml1spcROacxAOotfIdVU14xForItiICDNrrQEgmJFqrRTNYVRM6QAo9Ohca2XVbmakRAxzd++9u3vOmeNYTKpKZ8yMPh6J5zSzMQYxL+5hzskeg0+JyMFQOoDEu6q6u7uzKiLUwDpHzDnnnIkmPHfn7ocYMQDGGEyErz95R8TTRy6blVJKEpExxrNNMgTzOypkJdHjY+XxnmSeXlF3OryfK4+IWivJnJa7zznz+/0VESmlnHNrbe/NTXFl932rKv+/nHPO+Q/DZtq/yKF0/wAAAABJRU5ErkJggg==");
+    --pixel: "Pixelify Sans", var(--mono);
+
+    /* Content: the inventory screen. */
+    --bg: #2a2a2c;
+    --panel: #c6c6c6;
+    --panel-2: #b3b3b3;
+    --slot: #8b8b8b;
+    --line: #8b8b8b;
+    --text: #1c1c1c;
+    --muted: #3f3f3f;
+    /* Dark enough to carry text on the grey (5:1). */
+    --accent: #24561a;
+    --accent-dim: #9cc77c;
+    --accent-glow: #3c8527;
+    --on-accent: #ffffff;
+    --danger: #8e1b14;
+    --warn: #6b4e00;
+    --ok: #24561a;
+
+    --radius: 0px;
+    --scrim: rgb(0 0 0 / 0.6);
+    --shadow-1: none;
+    --shadow-2: 4px 4px 0 rgb(0 0 0 / 0.45);
+    --shadow-3: 6px 6px 0 rgb(0 0 0 / 0.5);
+    --glow-1: 0 0 0 2px #ffffff;
+    --glow-2: 0 0 0 2px #ffffff;
+    --glow-text: none;
+    --glow-soft: none;
+    --glow-hard: 0 0 0 2px #ffffff;
+    --grid-line: transparent;
+
+    /* The raised edge of every GUI panel in the game. */
+    --bevel: inset 3px 3px 0 #ffffff, inset -3px -3px 0 #555555;
+    --bevel-sunk: inset 2px 2px 0 #373737, inset -2px -2px 0 #ffffff;
+}
+
+/* The frame: deepslate, light text, the bright XP green as the accent. */
+.sidebar,
+.topbar,
+.toast {
+    --panel: #313133;
+    --panel-2: #424245;
+    --line: #111113;
+    --text: #f0f0f0;
+    --muted: #b4b4b4;
+    --accent: #80d94a;
+    --accent-dim: #3f6b2c;
+    --on-accent: #0d1a07;
+    --danger: #ff7a6e;
+    --warn: #f2c14e;
+    --ok: #80d94a;
+    color-scheme: dark;
+}
+
+/* ------------------------------------------------------------- page */
+
+body {
+    background: var(--bg) var(--tex-stone) 0 0 / 64px 64px;
+    image-rendering: pixelated;
+}
+/* No grid and no glow pool: the stone is the texture. */
+body::before { background: none; }
+/* Images people upload (world icons and so on) stay smooth. */
+img { image-rendering: auto; }
+
+h1, h2, h3, .brand, .meter-pct, .nav-item, .subtab-btn, legend, th, .kv dt, .pill {
+    font-family: var(--pixel);
+}
+
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+
+/* ------------------------------------------------- inventory panels */
+
+.card,
+.login-card,
+dialog {
+    background: var(--panel);
+    color: var(--text);
+    border: 2px solid #000000;
+    border-radius: 0;
+    box-shadow: var(--bevel), var(--shadow-2);
+}
+.card { padding: 20px; }
+.card:hover { border-color: #000000; }
+/* style.css draws a glowing hairline along each card's top edge; blocks have none. */
+.card::after { display: none; }
+.danger-zone h3 { color: var(--danger); }
+
+.card h3,
+dialog h3 {
+    font-family: var(--pixel);
+    opacity: 1;
+    text-shadow: none;
+    font-size: 17px;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+    color: #3f3f3f;
+}
+
+fieldset {
+    border: 2px solid var(--slot);
+    border-radius: 0;
+}
+legend { font-size: 13px; letter-spacing: 0; text-transform: none; }
+
+th { font-size: 13px; letter-spacing: 0; text-transform: none; font-weight: 400; }
+th, td { border-bottom-color: var(--slot); }
+tbody tr:hover { background: rgb(255 255 255 / 0.25); }
+
+.kv dt { font-family: var(--pixel); font-size: 13px; letter-spacing: 0; text-transform: none; }
+
+/* --------------------------------------------------------- buttons */
+
+/* The game's menu button: stone, a black outline, a light top edge and a dark
+   bottom edge, white text with a drop shadow. :where() keeps this at plain
+   `button` strength, and leaves out the buttons that are really navigation. */
+button:where(:not(.nav-item, .subtab-btn, .icon-button, .dialog-close, .svc-filter)) {
+    font-family: var(--pixel);
+    font-size: 15px;
+    color: #ffffff;
+    text-shadow: 2px 2px 0 #3f3f3f;
+    background: #6f6f6f var(--tex-button) 0 0 / 32px 32px;
+    border: 2px solid #000000;
+    border-radius: 0;
+    box-shadow: inset 2px 2px 0 rgb(255 255 255 / 0.45), inset -2px -3px 0 rgb(0 0 0 / 0.4);
+    padding: 7px 14px;
+}
+button:where(:not(.nav-item, .subtab-btn, .icon-button, .dialog-close, .svc-filter)):hover:not(:disabled) {
+    border-color: #ffffff;
+    background-color: #7d7d9e;
+    background-blend-mode: multiply;
+}
+button:where(:not(.nav-item, .subtab-btn, .icon-button, .dialog-close, .svc-filter)):active:not(:disabled) {
+    box-shadow: inset 2px 3px 0 rgb(0 0 0 / 0.4), inset -2px -2px 0 rgb(255 255 255 / 0.25);
+}
+button:disabled { opacity: 0.55; }
+
+button.primary {
+    background: #3c8527;
+    color: #ffffff;
+    border-color: #000000;
+    font-weight: 400;
+}
+button.primary:hover:not(:disabled) { background: #4a9e31; border-color: #ffffff; }
+
+button.ghost { background-color: #6f6f6f; }
+button.danger,
+button.ghost.danger { color: #ffb4ab; }
+button.danger:not(.ghost) { background: #a8322a; color: #ffffff; }
+
+/* Buttons that are navigation or icons, not menu buttons, stay flat. */
+.nav-item,
+.subtab-btn,
+.icon-button,
+.dialog-close,
+.svc-filter {
+    text-shadow: none;
+    box-shadow: none;
+    background-image: none;
+    border-radius: 0;
+}
+
+/* ---------------------------------------------------------- fields */
+
+/* The game's text box: black, a grey edge that turns white when focused. */
+input,
+select,
+textarea {
+    background: #000000;
+    color: #e8e8e8;
+    border: 2px solid #a0a0a0;
+    border-radius: 0;
+}
+input:focus,
+select:focus,
+textarea:focus {
+    border-color: #ffffff;
+    box-shadow: none;
+    outline: none;
+}
+input::placeholder, textarea::placeholder { color: #8a8a8a; }
+input[type="checkbox"], input[type="radio"] { accent-color: #3c8527; }
+input[type="range"] { accent-color: #3c8527; background: none; border: 0; }
+select option { background: #1c1c1c; color: #e8e8e8; }
+
+/* --------------------------------------------------------- the XP bar */
+
+.meter {
+    position: relative;
+    height: 14px;
+    background: #000000;
+    border: 2px solid #000000;
+    border-radius: 0;
+    overflow: hidden;
+}
+/* The notches across the bar. */
+.meter::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), #000000 calc(10% - 2px) 10%);
+}
+.meter-fill {
+    border-radius: 0;
+    background: #80d94a;
+    box-shadow: inset 0 3px 0 rgb(255 255 255 / 0.3), inset 0 -3px 0 rgb(0 0 0 / 0.25);
+}
+.meter-fill.warn { background: #f2c14e; }
+.meter-fill.bad { background: #e5433a; }
+.meter-pct {
+    font-size: 32px;
+    font-weight: 400;
+    color: #80d94a;
+    text-shadow: 2px 2px 0 #1b3a0b;
+}
+
+/* -------------------------------------------------------- the frame */
+
+.sidebar {
+    background: #2a2a2d var(--tex-deepslate) 0 0 / 64px 64px;
+    border-right: 3px solid #000000;
+}
+/* A row of grass blocks across the top, with the name on it. */
+.sidebar-head {
+    background: #79553a var(--tex-grass) 0 0 / 56px 56px;
+    border-bottom: 3px solid #000000;
+    min-height: 56px;
+}
+.brand {
+    font-size: 19px;
+    font-weight: 400;
+    color: #ffffff;
+    text-shadow: 2px 2px 0 #000000;
+}
+.sidebar-head .icon-button { color: #ffffff; filter: drop-shadow(2px 2px 0 #000000); }
+
+.nav-item { font-size: 15px; color: #c8c8c8; border-radius: 0; }
+.nav-row { border-radius: 0; }
+.nav-row:hover { background: rgb(255 255 255 / 0.07); }
+.nav-row.active {
+    background: rgb(0 0 0 / 0.45);
+    box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+.nav-group-title { font-family: var(--pixel); letter-spacing: 0.04em; }
+.sidebar-foot { border-top: 3px solid #000000; }
+
+.topbar {
+    background: #2a2a2d var(--tex-deepslate) 0 0 / 64px 64px;
+    border-bottom: 3px solid #000000;
+}
+.topbar h1 {
+    font-size: 21px;
+    font-weight: 400;
+    color: #ffffff;
+    text-shadow: 2px 2px 0 #000000;
+}
+
+/* Tabs: a green underline like a selected hotbar slot. */
+.subtab-btn { font-family: var(--pixel); font-size: 15px; letter-spacing: 0; border-bottom-width: 3px; }
+.subtab-btn.active { border-bottom-color: #3c8527; color: var(--text); box-shadow: none; text-shadow: none; }
+
+/* --------------------------------------------------------- odds and ends */
+
+.dot, .svc-dot { border-radius: 0; }
+.dot.ok, .svc-dot.ok { background: #80d94a; }
+
+.pill {
+    font-size: 12px;
+    letter-spacing: 0;
+    text-transform: none;
+    border-radius: 0;
+    background: var(--slot);
+    color: #ffffff;
+    border: 1px solid #000000;
+    padding: 1px 7px;
+}
+.pill.warn { background: #8a6a12; }
+.badge { border-radius: 0; }
+
+/* The server log reads like the chat box. */
+.logview,
+.args,
+pre {
+    background: rgb(0 0 0 / 0.88);
+    color: #f0f0f0;
+    border: 2px solid #000000;
+    border-radius: 0;
+}
+
+/* Messages pop up like an item tooltip. */
+.toast {
+    background: rgb(16 0 16 / 0.95);
+    color: #ffffff;
+    border: 2px solid #2b0b5c;
+    border-radius: 0;
+    box-shadow: 0 0 0 2px #100010, 4px 4px 0 rgb(0 0 0 / 0.5);
+}
+
+/* The sign-in page sits on dirt. */
+.login {
+    background: #79553a var(--tex-dirt) 0 0 / 64px 64px;
+}
+.login-card { gap: 16px; }
+.login-card .brand {
+    font-size: 24px;
+    color: #3f3f3f;
+    text-shadow: none;
+}

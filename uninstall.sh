@@ -172,9 +172,10 @@ if command -v docker >/dev/null 2>&1 && d info >/dev/null 2>&1; then
         # `docker rmi itzg/minecraft-server` means :latest and never matches a
         # pinned one. These may be shared with other projects, so a refusal
         # here is expected and harmless, and not counted as something left
-        # behind. Keep in step with baseImages() in manager/lib/selfservice.js.
-        for image in node:22-alpine alpine:3.21 docker:29.9.3-cli \
-                     "itzg/minecraft-server:$MINECRAFT_TAG"; do
+        # behind. node, alpine and the docker CLI are left alone: other stacks
+        # on this machine build on them. Keep in step with baseImages() in
+        # manager/lib/selfservice.js.
+        for image in "itzg/minecraft-server:$MINECRAFT_TAG"; do
             d image inspect "$image" >/dev/null 2>&1 || continue
             if d rmi "$image" >/dev/null 2>&1; then
                 ok "removed image $image"

@@ -462,11 +462,11 @@ function baseImages() {
     } catch {
         /* the defaults below */
     }
+    // Only the Minecraft server's image. node, alpine and the docker CLI are
+    // general images other stacks on this machine (Quick Start Home among
+    // them) build on or run, and untagging them here would make their next
+    // update pull them all over again.
     return [
-        // The panel's image is built on node; alpine is the helper image the
-        // panel runs its small jobs in.
-        'node:22-alpine',
-        'alpine:3.21',
         `itzg/minecraft-server:${envTag(env, 'MINECRAFT_IMAGE_VERSION', 'latest')}`,
     ];
 }

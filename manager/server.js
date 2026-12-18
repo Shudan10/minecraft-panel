@@ -64,6 +64,7 @@ const MIME = {
     // Served with the right type or the browser ignores the manifest entirely
     // and the panel is silently not installable.
     '.webmanifest': 'application/manifest+json; charset=utf-8',
+    '.woff2': 'font/woff2',
     '.json': 'application/json; charset=utf-8',
 };
 
