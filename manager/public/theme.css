@@ -297,8 +297,18 @@ select option { background: #1c1c1c; color: #e8e8e8; }
 }
 
 /* Tabs: a green underline like a selected hotbar slot. */
-.subtab-btn { font-family: var(--pixel); font-size: 15px; letter-spacing: 0; border-bottom-width: 3px; }
-.subtab-btn.active { border-bottom-color: #3c8527; color: var(--text); box-shadow: none; text-shadow: none; }
+/* The tab row sits on the stone, not on a card, so it takes the frame's light
+   text rather than the cards' dark text. */
+.subtab-btn {
+    font-family: var(--pixel);
+    font-size: 15px;
+    letter-spacing: 0;
+    border-bottom-width: 3px;
+    color: #b4b4b4;
+    text-shadow: 2px 2px 0 #000000;
+}
+.subtab-btn:hover { color: #ffffff; }
+.subtab-btn.active { border-bottom-color: #80d94a; color: #ffffff; box-shadow: none; text-shadow: 2px 2px 0 #000000; }
 
 /* --------------------------------------------------------- odds and ends */
 
