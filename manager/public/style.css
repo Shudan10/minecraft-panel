@@ -1,0 +1,2266 @@
+/*
+ * Taken from the banner: a light neutral grey field, white as the surface that
+ * type sits on, and the muted blue out of the photograph as the one colour that
+ * is not a grey.
+ *
+ * The banner sets white type directly on the grey. That works there because it
+ * is display type at sixty pixels; at fourteen it is unreadable, and a panel is
+ * mostly fourteen. So the relationship is kept and the roles are swapped: the
+ * grey stays the field, white becomes the card that content sits on, and text
+ * is near-black. It reads as the same palette without asking anyone to squint.
+ *
+ * Chosen as a set rather than one at a time -- the relationships are what make
+ * this read as one thing, so a new colour should be derived from these rather
+ * than added beside them.
+ */
+:root {
+    --bg: #e8e8e8;
+    --panel: #ffffff;
+    --panel-2: #f1f1f3;
+    --line: #d3d3d7;
+    --text: #1b1b1f;
+    --muted: #62626b;
+    /* The shirt blue, darkened until it carries body text on white. The banner
+       value itself is far too pale to read at this size. */
+    --accent: #2c6a8c;
+    --accent-dim: #b7cfdd;
+    --accent-glow: #4a8cb2;
+    /* What goes on top of an accent fill. Never --text: dark on this blue is
+       the one combination in here that fails outright. */
+    --on-accent: #ffffff;
+
+    /* Status colours are pulled away from the accent hue on purpose. A blue
+       accent and a blue-green "ok" next to each other are hard to tell apart,
+       so ok is warmer and danger is pushed towards red. */
+    --danger: #b3372c;
+    --warn: #8a6300;
+    --ok: #2c7a4b;
+
+    --radius: 10px;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+    --scrim: rgb(0 0 0 / 0.35);
+    --shadow-1: 0 1px 2px rgb(20 20 25 / 0.08);
+    --shadow-2: 0 10px 30px rgb(20 20 25 / 0.13);
+    --shadow-3: 0 24px 70px rgb(20 20 25 / 0.24);
+
+    /*
+     * Glow. This is emitted light rather than cast shadow, so it only ever
+     * comes off something that is meant to look live: the active row, the
+     * focused field, the primary button, a status that wants reading.
+     *
+     * Two intensities, so that "this is on" and "this needs you" are not the
+     * same brightness. Everything else on the page stays flat -- glow that is
+     * everywhere is just a lighter background, and then nothing stands out,
+     * which is the opposite of the point.
+     *
+     * The light theme keeps these deliberately weak. A halo on a near-white
+     * field has almost no contrast to work with and reads as a smudge or a
+     * rendering fault rather than as light, so up there glow mostly firms into
+     * a tinted ring and lets the shadows do the depth.
+     */
+    --glow-1: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent),
+              0 2px 10px color-mix(in srgb, var(--accent) 16%, transparent);
+    --glow-2: 0 0 0 1px color-mix(in srgb, var(--accent) 48%, transparent),
+              0 3px 18px color-mix(in srgb, var(--accent) 26%, transparent);
+    /* Glow in a named colour, for status that is not the accent. */
+    --glow-of: 0 0 10px;
+    /* Type that emits rather than reflects. Off in light for the reason above. */
+    --glow-text: none;
+    /* The faint circuit grid over the page field. */
+    --grid-line: color-mix(in srgb, var(--accent) 7%, transparent);
+    --grid-size: 34px;
+
+    --glow-soft: var(--shadow-1);
+    --glow-hard: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/*
+ * The same palette after dark, for anyone whose machine asks for it. Same blue,
+ * same neutral greys, read off the other end: the grey field becomes the
+ * darkest surface and white becomes the lightest text.
+ */
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #141518;
+        --panel: #1d1f23;
+        --panel-2: #26282d;
+        --line: #34373d;
+        --text: #ececef;
+        --muted: #9698a1;
+        /* Lightened as far as the light theme's was darkened, and for the same
+           reason in reverse. */
+        --accent: #7fb3d5;
+        --accent-dim: #35566b;
+        --accent-glow: #a5cee6;
+        --on-accent: #0e1519;
+        --danger: #ff6b62;
+        --warn: #e3a93c;
+        --ok: #46ce86;
+        --scrim: rgb(0 0 0 / 0.6);
+        --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+        --shadow-2: 0 10px 30px rgb(0 0 0 / 0.45);
+        --shadow-3: 0 24px 70px rgb(0 0 0 / 0.6);
+
+        /* Where the glow actually lives. On a near-black field a halo has room
+           to fall off through several stops before it hits the background, so
+           it reads as light coming off the element rather than as a blurred
+           edge. These are roughly double the light theme's. */
+        --glow-1: 0 0 0 1px color-mix(in srgb, var(--accent) 38%, transparent),
+                  0 0 14px color-mix(in srgb, var(--accent) 22%, transparent);
+        --glow-2: 0 0 0 1px color-mix(in srgb, var(--accent) 65%, transparent),
+                  0 0 22px color-mix(in srgb, var(--accent) 40%, transparent),
+                  0 0 44px color-mix(in srgb, var(--accent) 18%, transparent);
+        --glow-text: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent);
+        --grid-line: color-mix(in srgb, var(--accent) 9%, transparent);
+    }
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/*
+ * A faint grid across the page field, and one soft pool of accent light behind
+ * the top left where the brand sits. Both are on a fixed layer underneath
+ * everything, so they stay put while the page scrolls and never land on top of
+ * anything you have to read -- every card, dialog and table draws over an
+ * opaque --panel, so this is only ever visible in the gutters between them.
+ *
+ * pointer-events is the important line. A full-viewport fixed element with a
+ * z-index will happily swallow every click on the page.
+ */
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(60ch 40ch at 12% -6%,
+            color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+        linear-gradient(var(--grid-line) 1px, transparent 1px) 0 0 / 100% var(--grid-size),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) 0 0 / var(--grid-size) 100%;
+}
+/* Everything real sits above that layer. Without this the grid is painted over
+   the sidebar and main column rather than behind them. */
+#app, .login { position: relative; z-index: 1; }
+
+.hidden { display: none !important; }
+
+/* ------------------------------------------------------------------ login */
+
+.login {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+}
+
+.login-card {
+    width: min(380px, 100%);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 28px;
+    display: grid;
+    gap: 14px;
+}
+
+/* ---------------------------------------------------------------- shell */
+
+#app {
+    display: flex;
+    min-height: 100vh;
+}
+
+/* --- sidebar --- */
+
+.sidebar {
+    /* Width is driven by this one custom property: the collapsed and drawer
+       rules below just redefine it. Overriding `width`/`flex-basis` directly
+       does not reliably beat the `flex` shorthand once var() is involved, so
+       changing the variable is the dependable way to resize this. */
+    /* Wide enough that every service name fits whole beside an Install
+       button. A name that has to be hovered to be read is a name the sidebar
+       is failing to show, and 20 pixels of page is a cheap price for it. */
+    --sidebar-w: 252px;
+    width: var(--sidebar-w);
+    flex: 0 0 var(--sidebar-w);
+    min-width: 0;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    /* dvh where it is understood: on a phone 100vh is the height with the
+       browser's toolbars hidden, so the bottom of the drawer -- sign out and
+       the version -- sat underneath them. The vh line is the fallback. */
+    height: 100vh;
+    height: 100dvh;
+    z-index: 30;
+}
+/* Width is intentionally not transitioned: animating the width of a flex item
+   relayouts the whole content column every frame, which stutters on the
+   table-heavy pages. The drawer below animates `transform` instead, which is
+   composited and cheap. */
+
+.sidebar.collapsed {
+    --sidebar-w: 62px;
+}
+
+/* Collapsing hides every text label in one rule, so new nav entries and
+   footer items inherit the behaviour without extra CSS. */
+.sidebar.collapsed .label,
+.sidebar.collapsed .nav-group-title,
+.sidebar.collapsed .badge,
+.sidebar.collapsed #logout {
+    display: none;
+}
+.sidebar.collapsed .sidebar-head { justify-content: center; }
+.sidebar.collapsed .nav-item { justify-content: center; padding-inline: 0; }
+.sidebar.collapsed #sidebar-toggle svg { transform: rotate(180deg); }
+
+.sidebar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 14px 12px;
+    border-bottom: 1px solid var(--line);
+    min-height: 56px;
+}
+
+.brand {
+    font-weight: 650;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex: 0 0 auto;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--muted) 25%, transparent);
+}
+.dot.ok { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
+.dot.warn { background: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 25%, transparent); }
+.dot.bad { background: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 25%, transparent); }
+
+.icon-button {
+    background: none;
+    border: 0;
+    color: var(--muted);
+    padding: 6px;
+    border-radius: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    line-height: 0;
+}
+.icon-button:hover { background: var(--panel-2); color: var(--text); }
+.icon-button svg { width: 18px; height: 18px; transition: transform 0.18s ease; }
+
+/* Scoped rather than global: these are the line icons, and a blanket svg rule
+   would fight anything drawn later (charts, logos). */
+.sidebar svg,
+.topbar svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.nav {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 8px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.nav-group-title {
+    margin: 14px 0 4px;
+    padding: 0 8px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--muted);
+    opacity: 0.75;
+}
+.nav-group-title:first-child { margin-top: 2px; }
+
+.nav-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex: 1;
+    min-width: 0;
+    /* Little right padding: the row's own gap already separates the name from
+       the control, and every pixel here is a pixel of name. */
+    padding: 9px 2px 9px 10px;
+    border: 0;
+    border-radius: 8px 0 0 8px;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+}
+/* The row is a name and a control, and the control is the part that must not
+   move. Without this the name is nowrap with nothing to clip it, so a long one
+   ran straight under the Install button instead of giving way to it. */
+.nav-item .label {
+    flex: 1;
+    min-width: 0;
+    /* The sidebar is sized so nothing here needs truncating. This stays as the
+       floor: a longer name added later gives way to the button rather than
+       running underneath it, which is the failure that is hard to notice. */
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.nav-item svg { width: 18px; height: 18px; flex: 0 0 18px; }
+.nav-item.active { color: var(--text); }
+.nav-item.active svg { color: var(--accent); }
+
+/* Highlighting the row rather than the button keeps the switch inside the
+   selected surface; on the button alone it looked detached from its entry. */
+.nav-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-right: 6px;
+    border-radius: 8px;
+}
+.nav-row:hover { background: var(--panel-2); }
+.nav-row:hover .nav-item { color: var(--text); }
+.nav-row.active {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.sidebar-foot {
+    border-top: 1px solid var(--line);
+    padding: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.badge {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 3px 8px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--muted);
+}
+.badge.local {
+    color: var(--warn);
+    border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+    cursor: help;
+}
+
+/* --- content column --- */
+
+.content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 20px;
+    min-height: 56px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+}
+
+.topbar h1 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0;
+}
+
+/* The hamburger only exists for the drawer layout. */
+#sidebar-open { display: none; }
+
+.sidebar-scrim {
+    position: fixed;
+    inset: 0;
+    background: var(--scrim);
+    z-index: 25;
+}
+
+@media (max-width: 860px) {
+    /* Below this width the sidebar becomes an overlay drawer: keeping it in
+       flow would eat most of a phone screen. */
+    .sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        box-shadow: var(--shadow-2);
+    }
+    .sidebar.open { transform: translateX(0); }
+    /* The drawer is always full width; collapsing is a wide-screen idea. */
+    .sidebar.collapsed { --sidebar-w: 252px; }
+    .sidebar.collapsed .label,
+    .sidebar.collapsed .nav-group-title,
+    .sidebar.collapsed .badge,
+    .sidebar.collapsed #logout { display: revert; }
+    .sidebar.collapsed .nav-item { justify-content: flex-start; padding-inline: 10px; }
+    #sidebar-toggle { display: none; }
+    #sidebar-open { display: inline-flex; }
+}
+
+@media (min-width: 861px) {
+    .sidebar-scrim { display: none; }
+}
+
+/* ------------------------------------------------------------------ layout */
+
+/* The cap that decides how wide every page is. 1180 left a third of a large
+   monitor empty; the tables in particular had room to spare and were still
+   scrolling sideways. Raised rather than removed, because full-width prose on
+   an ultrawide is worse than the margin. */
+/* min-width: 0 is the important part. main is a flex item of .content, and a
+   flex item defaults to min-width: auto, which means it refuses to shrink below
+   its content. One wide table was therefore pushing the whole page out to the
+   cap and giving it a horizontal scrollbar, so a table-heavy tab rendered wider
+   than every other one. With this, .scroll-x scrolls the table inside itself
+   the way it was always meant to. */
+main {
+    padding: 20px;
+    /* width:100% matters as much as the cap. .content is a column flex box, and
+       `margin: 0 auto` cancels the default stretch, so without a definite width
+       main sizes to its own content: one wide table pushed the whole page out
+       to the cap and gave it a horizontal scrollbar, which is why a table-heavy
+       tab came out wider than every other one. With a definite width,
+       .scroll-x scrolls the table inside itself as intended. */
+    width: 100%;
+    max-width: 1480px;
+    min-width: 0;
+    margin: 0 auto;
+}
+.tab { display: none; }
+.tab.active { display: block; }
+
+/* `hidden` has to beat `display: grid`, or hiding a grid does nothing. The log
+   tiles needed the same guard for the same reason. */
+.grid[hidden] { display: none; }
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+.span2 { grid-column: span 2; }
+/* A stack of cards in one cell. Its cards share out any spare height, so the
+   stack ends level with the card beside it rather than leaving a hole. */
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.col > .card { flex: 1 1 auto; }
+
+@media (max-width: 820px) {
+    .grid { grid-template-columns: 1fr; }
+    .span2 { grid-column: span 1; }
+}
+
+.card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px;
+}
+
+.card h3 {
+    margin: 0 0 12px;
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* ------------------------------------------------------------------- bits */
+
+.muted { color: var(--muted); }
+.hint { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+.error { color: var(--danger); font-size: 13px; margin: 8px 0 0; }
+
+.bigstat { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.bigstat span { font-size: 34px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.bigstat small { color: var(--muted); }
+
+.bar { height: 6px; background: var(--panel-2); border-radius: 999px; overflow: hidden; margin-bottom: 14px; }
+.bar div { height: 100%; width: 0; background: var(--accent); transition: width 0.6s ease; }
+
+.kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.kv.vertical { grid-template-columns: 1fr; gap: 7px; }
+.kv > div { min-width: 0; }
+.kv dt { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+.kv dd { margin: 2px 0 0; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+/* A value that reports something switched off, rather than a number. */
+.kv dd.warn { color: var(--warn); }
+.kv.vertical > div { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.kv.vertical dt { text-transform: none; letter-spacing: 0; font-size: 13px; }
+
+.verdict { font-size: 13px; margin: 12px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--panel-2); }
+.verdict.ok { color: var(--ok); }
+.verdict.bad { color: var(--warn); }
+
+/* Same trap as .switch: a class with a display beats the hidden attribute, so
+   the custom host:port fields and the wizard's password fields showed up in
+   dialogs that had hidden them. */
+.row[hidden] { display: none; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; margin-top: 12px; }
+.row.end { justify-content: flex-end; }
+
+/* --------------------------------------------------------------- controls */
+
+button {
+    font: inherit;
+    border-radius: 8px;
+    padding: 8px 14px;
+    cursor: pointer;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--text);
+}
+button:hover:not(:disabled) { border-color: var(--accent-dim); }
+/* A disabled control must not look lit. Opacity alone does not do it: the halo
+   is cast outside the box, so it survives its own element being faded. */
+button:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.ghost { background: transparent; }
+button.danger, button.ghost.danger { color: var(--danger); }
+
+label { display: block; margin-bottom: 10px; font-size: 13px; color: var(--muted); }
+label.inline[hidden] { display: none; }
+label.inline { display: flex; align-items: center; gap: 8px; }
+label.check { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 14px; }
+label.check input { margin: 0; }
+label.locked-row { opacity: 0.85; }
+
+input, select, textarea {
+    font: inherit;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 7px 9px;
+    width: 100%;
+    margin-top: 4px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+label.inline input, label.inline select { margin-top: 0; width: auto; flex: 1; min-width: 60px; }
+input[type="checkbox"] { width: auto; accent-color: var(--accent); }
+textarea { font-family: var(--mono); font-size: 13px; resize: vertical; }
+select.inline-select { width: auto; margin: 0; }
+
+fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 0 0 12px; }
+legend { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; padding: 0 6px; }
+
+.pill {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    background: var(--accent-dim);
+    color: var(--text);
+    padding: 2px 7px;
+    border-radius: 999px;
+}
+.locked { color: var(--muted); font-size: 12px; font-style: italic; }
+.pill.warn { background: color-mix(in srgb, var(--warn) 30%, transparent); }
+.suffix { color: var(--muted); font-family: var(--mono); font-size: 13px; }
+
+/* ---------------------------------------------------------------- tables */
+
+/*
+ * The scroll container the comments on `main` have always described.
+ *
+ * It was referenced in two places as the reason a wide table cannot push the
+ * page out, and it was never actually written -- no rule, and the class on no
+ * element. So a table wider than the screen did exactly what those comments
+ * said it would not: on a 393px phone the publish table ran 15px past the
+ * viewport and took the whole document with it.
+ *
+ * min-width:0 is the part that does the work. A grid and flex item's automatic
+ * minimum size is its content, so without this the container refuses to be
+ * narrower than the table and there is nothing to scroll within.
+ */
+.scroll-x {
+    overflow-x: auto;
+    min-width: 0;
+    max-width: 100%;
+    overscroll-behavior-x: contain;
+}
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tbody tr:last-child td { border-bottom: 0; }
+.empty { color: var(--muted); font-style: italic; }
+
+.tag {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    margin-right: 4px;
+}
+.tag.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+.tag.off { color: var(--muted); }
+.tag.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+
+/* ------------------------------------------------------------------- logs */
+
+.logview, .args, pre {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+    margin: 0;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.logview { height: min(64vh, 620px); }
+.args { max-height: 220px; }
+.tail { margin-left: auto; font-size: 12px; }
+
+.update-status { padding: 10px 12px; background: var(--panel-2); border-radius: 8px; font-size: 14px; }
+.update-status.available { color: var(--accent); }
+.update-status.current { color: var(--ok); }
+
+/* ---------------------------------------------------------------- dialog */
+
+dialog {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px;
+    width: min(560px, calc(100vw - 32px));
+    max-height: 90vh;
+}
+dialog.wide { width: min(680px, calc(100vw - 32px)); }
+dialog::backdrop { background: var(--scrim); }
+dialog h3 { margin-top: 0; }
+.dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.dialog-head h3 { margin-bottom: 12px; }
+.dialog-close {
+    background: none;
+    border: 0;
+    color: var(--muted);
+    font-size: 22px;
+    line-height: 1;
+    padding: 0 6px;
+    margin: -2px -4px 0 0;
+    cursor: pointer;
+    border-radius: 8px;
+}
+.dialog-close:hover { color: var(--text); background: var(--panel-2); }
+dialog .row label { flex: 1; min-width: 110px; }
+
+/* The confirm dialog is narrower than the editing ones: it asks a question
+   rather than holding a form, and a short question stretched across 560px is
+   harder to read than the same words in a column. */
+#confirm-dialog { width: min(440px, calc(100vw - 32px)); }
+/* pre-line, so the blank line between the question and its consequence
+   survives -- that gap is what stops the two being read as one sentence. */
+.confirm-body { white-space: pre-line; color: var(--muted); margin: 0 0 18px; }
+.confirm-body:empty { display: none; }
+/*
+ * `hidden` has to win over the rules below.
+ *
+ * The UA stylesheet's [hidden] { display: none } is an attribute selector, so
+ * any id or class rule here that sets display outranks it -- which is why the
+ * typed-phrase field, hidden by script for every question except uninstalling,
+ * turned up inside a Rebuild dialog asking for a name it did not want.
+ */
+[hidden] { display: none !important; }
+
+#confirm-typed-wrap { display: block; margin: 0 0 18px; }
+#confirm-typed-wrap code { color: var(--text); }
+.confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+}
+
+/* ----------------------------------------------------------------- toast */
+
+/* Lifted by --peek-h while the queue peek is showing (set in showPeek), so the
+   two stack instead of the toast landing on the peek's log. Clear of the home
+   indicator on a phone, and never wider than the screen: a long error used to
+   run off both edges as one pill-shaped line. */
+.toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(24px + var(--peek-h, 0px) + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: min(92vw, 560px);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 10px 20px;
+    z-index: 60;
+    font-size: 14px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    box-shadow: var(--shadow-2);
+}
+/* More than one line: the round ends of a pill cut into the first and last of
+   them, so it becomes an ordinary card. Set by toast() after measuring. */
+.toast.multiline { border-radius: var(--radius); }
+.toast.bad { border-color: var(--danger); color: var(--danger); }
+.toast.good { border-color: var(--accent-dim); }
+
+/* --------------------------------------------------------------- subtabs */
+
+/* Panels within one sidebar destination (Nextcloud: Overview / Settings / …). */
+.subnav {
+    display: flex;
+    gap: 2px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 16px;
+}
+.subtab-btn {
+    background: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    color: var(--muted);
+    padding: 9px 14px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 14px;
+}
+.subtab-btn:hover { color: var(--text); }
+.subtab-btn.active { color: var(--text); border-bottom-color: var(--accent); }
+
+.subtab { display: none; }
+.subtab.active { display: block; }
+
+.steps { margin: 10px 0 14px; padding-left: 22px; color: var(--text); }
+.steps li { margin: 5px 0; }
+
+/* The one thing the panel cannot do for you, said before the table rather than
+   after an hour of building. */
+.notice {
+    border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+    background: color-mix(in srgb, var(--warn) 7%, transparent);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 0 0 14px;
+}
+/* A tab for something that is not installed: the real page, blurred, with the
+   one action that is available on top of it. Showing the page at all is
+   deliberate -- it is a preview of what installing gets you -- but reading its
+   empty numbers as though they meant something should not be possible. */
+.tab.not-installed { position: relative; }
+.tab.not-installed > *:not(.install-gate) {
+    filter: blur(5px);
+    opacity: 0.5;
+    pointer-events: none;
+    user-select: none;
+}
+.install-gate {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding-top: 12vh;
+    z-index: 3;
+}
+.install-gate-card {
+    /* Sticky rather than parked at the top: these tabs are long, and an overlay
+       whose only action scrolls out of sight leaves a blurred page and no way
+       forward. */
+    position: sticky;
+    top: 12vh;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 26px 30px;
+    text-align: center;
+    max-width: 30rem;
+    box-shadow: var(--shadow-3);
+}
+.install-gate-card h3 { margin-top: 0; }
+.install-gate-card p { margin-bottom: 18px; }
+
+/* Anything that installs, starts, stops or removes a container takes the whole
+   screen while it runs.
+
+   The log used to print inside the tab's own overlay, which left the rest of
+   the panel clickable: a build running, and every other switch still inviting
+   somebody to queue a second job behind it on the same docker daemon. Covering
+   everything is the honest version -- one thing is happening, this is it, and
+   the way out is for it to finish. */
+.action-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: var(--scrim);
+    backdrop-filter: blur(7px);
+}
+/* display:flex would otherwise beat the hidden attribute. */
+.action-overlay[hidden] { display: none; }
+
+.action-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: min(760px, 100%);
+    max-height: 86vh;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    box-shadow: var(--shadow-3);
+}
+.action-card p { margin: 0; }
+/* Focused by hand while it has no button to offer (see openAction); the card is
+   already the only thing on screen, so a ring round it says nothing. */
+.action-card:focus { outline: none; }
+.action-head { display: flex; align-items: center; gap: 10px; }
+.action-head h3 { margin: 0; font-size: 17px; }
+/* The log grows to fill the card rather than being a fixed height: a stop
+   prints four lines and should not open a screen of empty black. */
+.action-log {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 8rem;
+    max-height: 60vh;
+    font-size: 12px;
+}
+
+.spinner {
+    flex: 0 0 auto;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    border: 2px solid color-mix(in srgb, var(--accent) 30%, transparent);
+    border-top-color: var(--accent);
+    animation: spin 0.8s linear infinite;
+}
+.spinner[hidden] { display: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+    .spinner { animation-duration: 3s; }
+}
+button.big { font-size: 15px; padding: 11px 22px; }
+
+/* Shown in place of the switch until a service exists at all. Kept narrow: it
+   sits where the switch will, and every pixel it takes is one the name loses. */
+.nav-install[hidden] { display: none; }
+.nav-install {
+    flex: 0 0 auto;
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    color: var(--text);
+    border-radius: 999px;
+    font-size: 11px;
+    line-height: 1.6;
+    padding: 1px 7px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.nav-install:hover { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.uninstall-card .notice { border-color: color-mix(in srgb, var(--danger) 35%, transparent); background: color-mix(in srgb, var(--danger) 7%, transparent); }
+
+.notice p { margin: 0 0 10px; font-size: 13px; }
+.notice .row { align-items: center; gap: 10px; }
+.notice .muted { font-size: 12px; }
+/* Above the sub-nav, so it is read before the thing it applies to. */
+.node-banner { margin-bottom: 16px; }
+.node-banner p:last-child { margin-bottom: 0; }
+
+.port-result { margin: 10px 0 0; font-size: 13px; }
+.port-result li { margin: 3px 0; list-style: none; }
+.port-result li::before { content: '· '; color: var(--muted); }
+.port-result li.ok::before { content: '✓ '; color: var(--ok); }
+.port-result li.bad::before { content: '✗ '; color: var(--danger); }
+
+/* ------------------------------------------------------------- log grid */
+
+.logs-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+.logs-toolbar input[type="text"], .logs-toolbar #log-filter { width: auto; margin: 0; }
+
+.log-grid {
+    display: grid;
+    /* Two at most. auto-fit packed in as many as would fit, which on a wide
+       screen meant four narrow columns of wrapped log lines, and log output is
+       long horizontal text: fewer, wider tiles read far better than more. */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+}
+@media (max-width: 820px) {
+    .log-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.log-tile {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    /* Every tile the same height so the grid stays a grid as logs fill up. */
+    height: 320px;
+}
+/* Expanded is a centred overlay, not a wider grid cell. The tile keeps its
+   place in the grid and is lifted out of it visually, so the element carries on
+   receiving its stream: no re-parenting, no reconnecting, nothing to lose. */
+.log-tile.expanded {
+    position: fixed;
+    /* Percentages, not vw: vw counts the scrollbar and the containing block for
+       a fixed element does not, so the two sides resolve against different
+       widths and it lands off-centre. */
+    inset: 6%;
+    height: auto;
+    z-index: 60;
+    box-shadow: var(--shadow-3);
+}
+/* The grid still owns a slot for it, which would otherwise collapse and shuffle
+   every other tile around behind the overlay. */
+.log-tile.expanded::after {
+    content: "";
+    display: block;
+}
+
+.log-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: var(--scrim);
+    backdrop-filter: blur(2px);
+}
+/* .log-tile sets display:flex, which would otherwise beat the hidden attribute. */
+.log-tile[hidden] { display: none; }
+
+.log-tile-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+    font-weight: 600;
+    background: var(--panel-2);
+}
+.log-tile-head .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log-tile-head .count { color: var(--muted); font-weight: 400; font-family: var(--mono); font-size: 11px; }
+.log-tile-head button {
+    background: none;
+    border: 0;
+    color: var(--muted);
+    padding: 2px 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+}
+.log-tile-head button:hover { background: var(--bg); color: var(--text); }
+
+.log-tile pre {
+    flex: 1;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    font-size: 11.5px;
+    line-height: 1.45;
+    overflow: auto;
+    background: var(--bg);
+}
+
+.log-grid .empty-tile {
+    grid-column: 1 / -1;
+    color: var(--muted);
+    font-style: italic;
+    padding: 20px;
+}
+
+/* --------------------------------------------------- on/off toggle header */
+
+/* A section's main on/off control: the switch is the primary action, so it
+   leads, and there is no separate Apply to forget to press. */
+.toggle-bar { margin-bottom: 16px; }
+.toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+.toggle-row .toggle-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.toggle-row .toggle-text strong { font-size: 15px; }
+.toggle-row .toggle-text .muted { font-size: 13px; }
+/* ---------------------------------------------------------------- switches */
+
+/* `display` on a class beats the hidden attribute's UA rule, so a switch told
+   to hide stayed on screen and sat beside the Install button it was supposed to
+   have replaced. Every element in this file that carries a display and can be
+   hidden needs this. */
+.switch[hidden] { display: none; }
+
+.switch {
+    position: relative;
+    display: inline-block;
+    width: 40px;
+    height: 22px;
+    flex: 0 0 40px;
+    vertical-align: middle;
+}
+/* The native checkbox is kept for its behaviour and its accessibility, and
+   made invisible: the thing on screen is the track below it. Without this rule
+   it renders as a plain square sitting on top of the toggle. */
+.switch input {
+    position: absolute;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+    z-index: 1;
+}
+.switch .track {
+    position: absolute;
+    inset: 0;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+.switch .track::before {
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+.switch input:checked + .track {
+    background: color-mix(in srgb, var(--accent) 30%, transparent);
+    border-color: var(--accent-dim);
+}
+.switch input:checked + .track::before {
+    transform: translate(18px, -50%);
+    background: var(--accent);
+}
+/* A switch mid-request is waiting, not broken. */
+.switch input:disabled { cursor: wait; }
+.switch input:disabled + .track { opacity: 0.5; }
+.switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.toggle-row .switch { width: 46px; height: 25px; flex-basis: 46px; }
+.toggle-row .switch .track::before { width: 17px; height: 17px; }
+.toggle-row .switch input:checked + .track::before { transform: translate(20px, -50%); }
+
+/* ------------------------------------------------- sidebar service switches */
+
+/* The nav entry and its switch are siblings, not nested: a checkbox inside a
+   button is invalid, and the button would swallow the clicks meant for it. */
+.switch.mini {
+    width: 30px;
+    height: 17px;
+    flex: 0 0 30px;
+    /* Optical centring: the switch is shorter than the row's text line, so it
+       needs no nudging vertically, only breathing room from the edge. */
+    margin: 0;
+}
+.switch.mini .track::before { width: 11px; height: 11px; left: 2px; }
+.switch.mini input:checked + .track::before { transform: translate(13px, -50%); }
+.switch.mini input:disabled + .track { opacity: 0.3; }
+
+/* No room for them on the icon rail, and nothing to label them with -- the
+   Install buttons no more than the switches; on the rail one read as a stray
+   word laid across the icon. Back in the drawer, which is always full width.
+   :not([hidden]) so that bringing them back does not also bring back the ones
+   that are hidden on purpose (a switch before install, Install after it). */
+.sidebar.collapsed .switch.mini,
+.sidebar.collapsed .nav-install { display: none; }
+@media (max-width: 860px) {
+    .sidebar.collapsed .switch.mini:not([hidden]) { display: inline-block; }
+    .sidebar.collapsed .nav-install:not([hidden]) { display: inline-block; }
+}
+
+/* ------------------------------------------------------------- log zoom */
+
+/* The fallback, for a view whose size has not been set yet. Each view carries
+   its own --log-size inline, so zooming one leaves the rest where they were. */
+.logview,
+.log-tile pre {
+    font-size: var(--log-size, 11.5px);
+}
+
+.zoom {
+    display: inline-flex;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    overflow: hidden;
+}
+.zoom-btn {
+    background: var(--panel-2);
+    border: 0;
+    border-radius: 0;
+    color: var(--muted);
+    padding: 3px 10px;
+    font-size: 14px;
+    line-height: 1.2;
+    cursor: pointer;
+}
+.zoom-btn + .zoom-btn { border-left: 1px solid var(--line); }
+.zoom-btn:hover:not(:disabled) { background: var(--bg); color: var(--text); }
+.zoom-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* These bars lost their switch to the sidebar, so they are a title and status
+   strip now. Without the switch leading, the text should start at the edge. */
+.toggle-bar .toggle-row > .toggle-text:first-child { margin-left: 0; }
+
+/* ----------------------------------------------------------- nav health */
+
+/* One dot per destination: green running, amber running but not right yet, red
+   switched on and not there. A service that is deliberately off gets a hollow
+   dot, because "off" is not a fault and should not look like one. */
+.nav-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex: 0 0 7px;
+    margin-right: 1px;
+    background: transparent;
+    border: 1px solid var(--line);
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+.nav-dot.ok { background: var(--ok); border-color: var(--ok); }
+.nav-dot.warn { background: var(--warn); border-color: var(--warn); }
+.nav-dot.bad { background: var(--danger); border-color: var(--danger); }
+/* Sections that are not a service have nothing to report. */
+.nav-dot.none { visibility: hidden; }
+
+.sidebar.collapsed .nav-dot { display: none; }
+
+/* --- shell ---------------------------------------------------------------- */
+
+/* The sidebar reads as the console frame, so it sits deeper than the content
+   it is framing rather than level with it. */
+.sidebar {
+    background: var(--panel);
+    border-right-color: var(--line);
+}
+
+.brand { letter-spacing: 0.01em; }
+.brand .dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent),
+                          var(--glow-of) color-mix(in srgb, var(--accent) 70%, transparent); }
+
+/* The active row gets the light. A bar down the leading edge does more for
+   "you are here" than a background wash, and it echoes the rules that bracket
+   the banner wordmark. */
+.nav-row.active {
+    position: relative;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    /* Clears the flat inset bar from the base rule, which would otherwise sit
+       full height behind the lit one below and read as two bars. */
+    box-shadow: none;
+}
+.nav-row.active::before {
+    content: "";
+    position: absolute;
+    inset: 4px auto 4px 0;
+    width: 2px;
+    border-radius: 0 2px 2px 0;
+    background: var(--accent);
+    box-shadow: 0 0 10px -1px var(--accent-glow),
+                0 0 20px -2px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+/* The icon on the selected row emits too. drop-shadow rather than box-shadow:
+   these are SVG glyphs, so a box shadow would trace the square around them
+   instead of the shape. */
+.nav-row.active .nav-item svg {
+    filter: drop-shadow(0 0 7px color-mix(in srgb, var(--accent) 75%, transparent));
+}
+
+/* --- surfaces ------------------------------------------------------------- */
+
+/* A one pixel highlight along the top edge. It is the cheapest way to suggest a
+   light source above the page, and it keeps cards from reading as flat blocks. */
+.card {
+    position: relative;
+    background: var(--panel);
+    box-shadow: var(--shadow-1);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+/* A hairline of accent along the top edge, brightest in the middle. Cards are
+   the repeating unit here, so this is the one piece of glow that is allowed to
+   be everywhere -- it is a seam rather than a highlight, and it gives the whole
+   page the lit-panel look without competing with anything that means something. */
+.card::after {
+    content: "";
+    position: absolute;
+    inset: -1px 0 auto 0;
+    height: 1px;
+    border-radius: var(--radius) var(--radius) 0 0;
+    background: linear-gradient(90deg,
+        transparent,
+        color-mix(in srgb, var(--accent) 55%, transparent) 20%,
+        color-mix(in srgb, var(--accent-glow) 80%, transparent) 50%,
+        color-mix(in srgb, var(--accent) 55%, transparent) 80%,
+        transparent);
+    pointer-events: none;
+}
+.card:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+
+/* Card titles are labels on an instrument, so they get the mono treatment the
+   banner uses for its small type. */
+.card h3 {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    opacity: 0.85;
+    text-shadow: var(--glow-text);
+}
+.danger-zone::after {
+    background: linear-gradient(90deg,
+        transparent,
+        color-mix(in srgb, var(--danger) 60%, transparent) 50%,
+        transparent);
+}
+
+.danger-zone h3 { color: var(--danger); opacity: 1; }
+
+/* --- readings ------------------------------------------------------------- */
+
+/* Keys are quiet and wide-tracked; values are mono and tabular so digits line
+   up between refreshes instead of jittering. */
+.kv dt {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.09em;
+}
+.kv dd {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.bigstat span {
+    font-family: var(--mono);
+    letter-spacing: -0.01em;
+    text-shadow: none;
+}
+
+/* The sync bar is the one thing on the page that is genuinely alive, so it is
+   the one thing that gets to glow properly. */
+.bar { background: var(--panel-2); }
+.bar div {
+    background: linear-gradient(90deg, var(--accent-dim), var(--accent-glow));
+    box-shadow: 0 0 12px -2px var(--accent-glow);
+}
+
+/* --- controls ------------------------------------------------------------- */
+
+/* The one button on any card that does the thing is the one that is lit. */
+button.primary {
+    background: linear-gradient(180deg, var(--accent-glow), var(--accent));
+    border-color: var(--accent);
+    color: var(--on-accent);
+    box-shadow: var(--glow-1);
+    transition: box-shadow 0.2s ease, filter 0.2s ease;
+}
+button.primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, var(--accent-glow), var(--accent));
+    box-shadow: var(--glow-2);
+}
+/* Pressing something should look like pressing it, and a halo that does not
+   move under the finger is the tell that nothing happened. */
+button.primary:active:not(:disabled) { box-shadow: var(--glow-1); filter: brightness(0.94); }
+/* Disabled overrides the lit state. Without this the primary button keeps its
+   halo while it is busy and unclickable, which reads as still being live. */
+button.primary:disabled { box-shadow: none; }
+
+button:hover:not(:disabled) {
+    border-color: var(--accent-dim);
+    box-shadow: 0 0 12px -6px var(--accent-glow);
+}
+/* Danger glows in its own colour. Ringing the teardown button in the same blue
+   as Save is the one place a familiar highlight would be actively unhelpful. */
+button.danger:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+    box-shadow: 0 0 12px -6px var(--danger);
+}
+
+/* One visible focus treatment for everything that takes focus. Keyboard users
+   should never have to hunt for the cursor on a page this dense. */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+    box-shadow: var(--glow-2);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    border-color: var(--accent-dim);
+    box-shadow: var(--glow-1);
+    outline: none;
+}
+
+/* Values people type are almost all technical here: addresses, ports, hashes,
+   transaction ids. Mono makes them checkable at a glance. */
+input,
+select { font-family: var(--mono); font-size: 13.5px; }
+
+/* --- subtabs -------------------------------------------------------------- */
+
+.subtab-btn {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    letter-spacing: 0.04em;
+}
+.subtab-btn.active {
+    color: var(--text);
+    border-bottom-color: var(--accent);
+    box-shadow: 0 1px 0 var(--accent), 0 4px 16px -6px var(--accent-glow);
+    text-shadow: var(--glow-text);
+}
+
+/* --- status --------------------------------------------------------------- */
+
+.tag {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.05em;
+}
+
+/* The health dots carry real meaning at a glance, so they are lit rather than
+   painted. The colours are already far apart in hue; the glow makes them
+   readable at the edge of vision too. */
+.dot.ok { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent),
+                      var(--glow-of) color-mix(in srgb, var(--ok) 65%, transparent); }
+.dot.warn { box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 22%, transparent),
+                        var(--glow-of) color-mix(in srgb, var(--warn) 65%, transparent); }
+.dot.bad { box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent),
+                       var(--glow-of) color-mix(in srgb, var(--danger) 65%, transparent); }
+
+/* The sidebar's per-service dots are 7px, so they get a tighter halo -- the
+   10px one used above swamps a dot this size into a fuzzy blob. A hollow dot
+   means deliberately off and stays unlit, which is the whole point of it. */
+.nav-dot.ok { box-shadow: 0 0 7px color-mix(in srgb, var(--ok) 75%, transparent); }
+.nav-dot.warn { box-shadow: 0 0 7px color-mix(in srgb, var(--warn) 75%, transparent); }
+.nav-dot.bad { box-shadow: 0 0 7px color-mix(in srgb, var(--danger) 75%, transparent); }
+
+/* An engaged toggle is a live circuit. */
+.switch input:checked + .track {
+    box-shadow: 0 0 12px -3px var(--accent-glow),
+                inset 0 0 6px -2px color-mix(in srgb, var(--accent-glow) 60%, transparent);
+}
+
+/*
+ * The panel's own update check.
+ *
+ * This was one muted grey line that read the same whether it said "nothing to
+ * report" or "there is a new version waiting", which is why the interesting
+ * answer disappeared into the card. It has four states now, and only the two
+ * that want acting on are lit: an available update, and a failed check.
+ *
+ * Resting state stays quiet on purpose. Something that glows before you have
+ * asked it anything teaches you to ignore the glow.
+ */
+.status-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin: 12px 0 0;
+    padding: 9px 11px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    transition: color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.status-line .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex: 0 0 7px;
+    /* Sits on the first line of text rather than the top of the box, so it
+       stays put when the message wraps to two lines. */
+    margin-top: 6px;
+    background: var(--muted);
+}
+.status-line .status-body { min-width: 0; }
+.status-line .status-head { display: block; }
+.status-line .status-detail {
+    display: block;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    /* Commit subjects and shas have no spaces to break on. */
+    overflow-wrap: anywhere;
+    /* The sha line and the commit subject are two lines of one string, so the
+       newline between them has to survive. pre-line honours it without also
+       preserving the source indentation the way pre would. */
+    white-space: pre-line;
+}
+
+/* Working. */
+.status-line.is-checking .status-dot { background: var(--accent); animation: status-blink 1s ease-in-out infinite; }
+@keyframes status-blink { 50% { opacity: 0.25; } }
+
+/* Nothing to do. Stated in the ok colour so it is a confirmation rather than
+   another thing to read, but not lit -- there is no action here. */
+.status-line.is-current { color: var(--text); }
+.status-line.is-current .status-dot {
+    background: var(--ok);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--ok) 70%, transparent);
+}
+
+/* The one that wanted to stand out. */
+.status-line.is-update {
+    color: var(--text);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    box-shadow: var(--glow-2);
+}
+.status-line.is-update .status-head {
+    font-weight: 650;
+    color: var(--accent);
+    font-family: var(--mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-size: 12px;
+    text-shadow: var(--glow-text);
+}
+.status-line.is-update .status-detail { color: var(--text); opacity: 0.9; }
+.status-line.is-update .status-dot {
+    background: var(--accent);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 85%, transparent);
+    animation: status-pulse 2s ease-in-out infinite;
+}
+/* Breathing rather than blinking. A hard flash beside a button that rebuilds
+   the panel would read as an alarm; this is news, not a fault. */
+@keyframes status-pulse {
+    50% { box-shadow: 0 0 16px 2px color-mix(in srgb, var(--accent) 95%, transparent); }
+}
+
+/* The check itself failed -- no network, bad ref, GitHub rate limit. */
+.status-line.is-error {
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
+    border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+}
+.status-line.is-error .status-dot {
+    background: var(--danger);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--danger) 75%, transparent);
+}
+
+/* --- scrollbars ----------------------------------------------------------- */
+
+* {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+}
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+    background: var(--line);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--accent-dim); background-clip: content-box; }
+
+/* Motion here is decoration, not information. */
+@media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+}
+
+/* The language picker on the indexer's Translation tab. Two or three columns
+   rather than a list: two dozen checkboxes in one column is a page of scrolling
+   to compare a set somebody is choosing as a whole. */
+.lang-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: 2px 14px;
+    margin: 12px 0;
+}
+.lang-grid .check { margin: 0; }
+
+/* The bottom of the action overlay: a bar while it runs, a way out when it is
+   done. The two never show at once -- the absence of the button is what says
+   there is no way out yet, which is the same thing the disabled "Please wait…"
+   used to say with more words and less information. */
+.action-foot {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.action-bar {
+    flex: 1 1 auto;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    overflow: hidden;
+}
+.action-bar[hidden] { display: none; }
+.action-bar > span {
+    display: block;
+    height: 100%;
+    width: 0;
+    border-radius: inherit;
+    background: var(--accent);
+    /* Eased in CSS rather than by the animation loop: the loop sets a target a
+       few times a second and the browser draws the movement between. */
+    transition: width 420ms ease-out;
+}
+/* A build can spend minutes inside one step, and a bar that has not moved for
+   two minutes reads as a hung panel. The stripes say work is happening without
+   claiming any progress the log has not reported. */
+.action-bar.working > span {
+    background-image: linear-gradient(
+        115deg,
+        color-mix(in srgb, var(--accent) 55%, transparent) 25%,
+        var(--accent) 25%,
+        var(--accent) 50%,
+        color-mix(in srgb, var(--accent) 55%, transparent) 50%,
+        color-mix(in srgb, var(--accent) 55%, transparent) 75%,
+        var(--accent) 75%
+    );
+    background-size: 22px 22px;
+    animation: bar-stripes 0.9s linear infinite;
+}
+.action-bar.failed > span { background: var(--warn); background-image: none; animation: none; }
+@keyframes bar-stripes { to { background-position: 22px 0; } }
+@media (prefers-reduced-motion: reduce) {
+    .action-bar.working > span { animation: none; }
+}
+.action-foot .mono { font-family: var(--mono); font-size: 12px; min-width: 4.5rem; text-align: right; }
+
+/* ---------------------------------------------------------------- overview */
+
+/* A usage meter: the number, then the bar. Colour is the whole point of the
+   disk one -- an amber bar at 75% and a red one at 90% is the warning a file
+   server actually needs, and it arrives before the disk is full rather than
+   after. */
+.meter-row { display: flex; align-items: center; gap: 14px; margin: 4px 0 10px; }
+
+.meter-pct {
+    font-size: 30px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    min-width: 3.6rem;
+}
+
+.meter {
+    flex: 1;
+    height: 8px;
+    background: var(--panel-2);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.meter-fill {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width 0.6s ease, background-color 0.3s ease;
+}
+
+.meter-fill.warn { background: var(--warn); }
+.meter-fill.bad { background: var(--danger); }
+
+@media (prefers-reduced-motion: reduce) {
+    .meter-fill { transition: none; }
+}
+
+/* ------------------------------------------------------- media folders */
+
+/* One row per folder: the path, and the button that takes it away. The path is
+   monospace because it is a path -- a wrong character in one is the whole bug,
+   and a proportional font is where those hide. */
+.media-list { display: grid; gap: 6px; margin: 10px 0; }
+
+.media-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+}
+
+.media-row code {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    /* Long paths wrap rather than stretching the card sideways. */
+    overflow-wrap: anywhere;
+}
+
+/* Two ways in to an app, listed rather than run together: the public address
+   and the one on this network are not interchangeable, and the label after each
+   is what says which is which. */
+.app-link + .app-link { margin-top: 4px; }
+.app-link a { overflow-wrap: anywhere; }
+
+/* ==========================================================================
+   Phones, and the panel as an installed app
+   ==========================================================================
+
+   Written against an iPhone 15 -- 393x852 CSS pixels, a Dynamic Island at the
+   top and a home indicator at the bottom. Everything here was measured on that
+   viewport rather than guessed at.
+   ========================================================================== */
+
+/* iOS enlarges text in landscape on its own unless told not to, which quietly
+   breaks any layout that was sized in the other orientation. */
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+/*
+ * The safe area.
+ *
+ * The viewport meta says viewport-fit=cover, so the page now extends under the
+ * Dynamic Island and the home indicator instead of being letterboxed between
+ * them. That is the point -- the background reaches the edges -- but nothing
+ * readable may sit in those bands, so every surface that touches an edge pads
+ * itself back out. env() is 0 everywhere that has no notch, so these are inert
+ * on a desktop.
+ */
+main {
+    padding-left: max(var(--main-pad, 20px), env(safe-area-inset-left));
+    padding-right: max(var(--main-pad, 20px), env(safe-area-inset-right));
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+/* The topbar is sticky at top:0, so in standalone it sits under the status bar
+   rather than below it. This pushes its contents clear while the bar's own
+   background still fills the space behind the clock. */
+.topbar {
+    padding-top: env(safe-area-inset-top);
+    /* min-height is the bar itself; the inset is extra on top of it. */
+    height: auto;
+}
+.sidebar {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+}
+
+@media (max-width: 860px) {
+    /*
+     * The subtab row scrolls.
+     *
+     * This was the one thing on a phone that lost information rather than just
+     * looking cramped: four tabs need 375px of a 353px row, with nowrap and
+     * overflow visible, so the last one was simply cut off the side with no way
+     * to reach it. "Remove everything" and both "Uninstall" tabs were
+     * unreachable on a 393px screen.
+     *
+     * Scrolled rather than wrapped: a tab strip that reflows to two lines moves
+     * the content under it every time the selection changes.
+     */
+    .subnav {
+        overflow-x: auto;
+        overflow-y: hidden;
+        flex-wrap: nowrap;
+        scrollbar-width: none;
+        /* Let a sideways flick on the strip scroll it without the page taking
+           over and going back a screen. */
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x proximity;
+        /* Room for the focus ring and the lit underline, which are drawn
+           outside the button box and would otherwise be clipped by the scroll
+           container. */
+        padding-bottom: 2px;
+    }
+    .subnav::-webkit-scrollbar { display: none; }
+    .subtab-btn {
+        flex: 0 0 auto;
+        scroll-snap-align: start;
+    }
+
+    /* One column everywhere. The two-column grid at this width leaves each card
+       too narrow to hold a label and its field on one line. */
+    .grid { grid-template-columns: minmax(0, 1fr); }
+    .span2 { grid-column: span 1; }
+    /* Readings are three across on a desktop, which is unreadable at 393px. */
+    .kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kv.vertical { grid-template-columns: minmax(0, 1fr); }
+
+    /* A dialog on a phone is the screen, not a box floating on it. */
+    .dialog, dialog {
+        width: calc(100vw - 20px);
+        max-width: none;
+        max-height: calc(100dvh - max(20px, env(safe-area-inset-bottom)) - env(safe-area-inset-top));
+    }
+    /* Buttons in a dialog footer stack rather than squeeze. */
+    .row.end { flex-direction: column-reverse; align-items: stretch; }
+    .row.end > button { width: 100%; }
+
+    .card { padding: 14px; }
+    /* 20px each side of a 393px screen is a tenth of it spent on margin. */
+    main { --main-pad: 14px; }
+    .topbar { padding-inline: 14px; }
+}
+
+/*
+ * Touch, rather than screen width.
+ *
+ * A small window on a desktop still has a mouse and does not want 44px rows;
+ * a tablet at 1024px does. `pointer: coarse` asks the question that actually
+ * matters here.
+ */
+@media (pointer: coarse) {
+    /*
+     * 16px is not a style choice. Safari zooms the whole page when a focused
+     * field is smaller than that, and it does not zoom back out afterwards --
+     * so one tap on a port number left the panel scrolled sideways and stuck.
+     * Every field here was 13.5px.
+     *
+     * The mono family stays: it is what makes addresses and hashes checkable.
+     * Only the size moves.
+     */
+    input, select, textarea { font-size: 16px; }
+
+    /* Apple's minimum target is 44x44. Applied to the things that are hit
+       often; the log zoom buttons stay small on purpose, being a pair of
+       adjacent controls where a fat target would be easier to hit wrongly. */
+    button, .nav-item, .subtab-btn { min-height: 44px; }
+    .nav-row { min-height: 44px; }
+    /* The tap area grows, the switch does not. Growing the switch itself
+       stretched its track -- drawn to fill the whole box -- into a tall pill
+       with the knob floating in the middle. The invisible checkbox is what
+       takes the tap, so it is the thing made 44x44, centred on the switch. */
+    .switch input {
+        top: 50%;
+        left: 50%;
+        width: max(100%, 44px);
+        height: max(100%, 44px);
+        transform: translate(-50%, -50%);
+    }
+
+    /* Hover glow is meaningless without a pointer, and on touch it sticks
+       after a tap until something else is touched. */
+    button:hover:not(:disabled) { box-shadow: none; }
+    .card:hover { border-color: var(--line); }
+}
+
+/*
+ * Installed to the home screen.
+ *
+ * There is no browser chrome in standalone mode, so nothing above the panel
+ * gives it a top edge and nothing below absorbs an overscroll bounce.
+ */
+@media (display-mode: standalone) {
+    body {
+        /* Stops the whole page rubber-banding away from the status bar, which
+           in standalone looks like the app coming unstuck. */
+        overscroll-behavior-y: none;
+    }
+}
+
+/* ------------------------------------------------------ update banner ----- */
+/* Directly under the topbar, so it is seen from every page. */
+.update-banner { display: flex; flex-direction: column; border-bottom: 1px solid var(--line); background: var(--panel); }
+.update-banner[hidden] { display: none; }
+.update-banner-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+    padding: 10px 20px;
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.update-banner-row + .update-banner-row { border-top: 1px solid var(--line); }
+.update-banner-row.is-major { background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.update-banner-row .status-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; background: var(--accent); }
+.update-banner-row.is-major .status-dot { background: var(--warn); }
+/* A wide basis, so on a phone the buttons drop below the text rather than
+   squeezing it into a column. */
+.update-banner-body { flex: 1 1 260px; min-width: 0; font-size: 13px; }
+.update-banner-body strong { display: block; }
+.update-banner-detail {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+.update-banner-actions { display: flex; gap: 8px; }
+
+/* ------------------------------------------- topbar system screens ------- */
+/* All logs, the Update Queue and Global settings sit in the top banner on
+   every page. They used to be a sidebar group, which meant opening the menu
+   and leaving the page you were on to look at a log or check what is building. */
+
+.topbar-sys { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+
+.topbar-sys .sys-item {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 11px;
+    margin: 0;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.topbar-sys .sys-item:hover { background: var(--panel-2); color: var(--text); }
+.topbar-sys .sys-item.active { background: var(--panel-2); color: var(--accent); border-color: var(--line); }
+.topbar-sys .sys-item svg { width: 19px; height: 19px; stroke-width: 1.8; }
+.topbar-sys .sys-label { white-space: nowrap; }
+
+.nav-count {
+    min-width: 19px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--on-accent, #fff);
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.5;
+}
+.topbar-sys .nav-count { position: absolute; top: -5px; right: -5px; }
+
+/* Named buttons need room; when there is none, the icons alone say the same. */
+@media (max-width: 1100px) {
+    .topbar-sys .sys-label { display: none; }
+    .topbar-sys .sys-item { padding: 0 9px; }
+}
+@media (max-width: 520px) {
+    .topbar-sys { gap: 0; }
+    .topbar-sys .sys-item { padding: 0 7px; }
+    #page-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+}
+
+/* -------------------------------------------------------- update queue -- */
+
+.queue-current-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+.queue-current-head strong { font-size: 15px; }
+.queue-current-head .muted { font-size: 12px; font-variant-numeric: tabular-nums; }
+.queue-current-head button { margin-left: auto; }
+.queue-log { height: min(40vh, 360px); }
+
+.queue-list { list-style: none; margin: 0; padding: 0; }
+.queue-item {
+    display: flex;
+    /* Wraps so the expanded log drops onto its own line instead of becoming a
+       fourth column squeezed in beside the name, the status and the time. */
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    background: var(--panel-2);
+}
+.queue-item .queue-name { font-weight: 600; }
+.queue-item .queue-when { color: var(--muted); font-size: 12px; margin-left: auto; white-space: nowrap; }
+.queue-item.is-clickable { cursor: pointer; }
+.queue-item.is-clickable:hover { border-color: var(--accent-dim, var(--accent)); }
+.queue-status { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.queue-status.succeeded { color: var(--ok, #2e9e5b); }
+.queue-status.failed { color: var(--danger); }
+.queue-status.cancelled { color: var(--muted); }
+.queue-item-log { flex: 0 0 100%; margin-top: 8px; max-height: 260px; }
+
+/* ---------------------------------------------------------- queue peek -- */
+/* Not a modal. The queue exists so the panel stays usable while work runs, and
+   a box that blocks the page would undo exactly that. */
+
+.queue-peek {
+    position: fixed;
+    right: max(20px, env(safe-area-inset-right));
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    width: min(380px, calc(100vw - 32px));
+    z-index: 61;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--glow-1, 0 10px 30px rgba(0, 0, 0, 0.35));
+    padding: 12px 14px;
+    cursor: pointer;
+    animation: peek-in 0.18s ease-out;
+}
+@keyframes peek-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.queue-peek-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.queue-peek-head strong { font-size: 14px; }
+.queue-peek-head .muted { font-size: 12px; white-space: nowrap; }
+.queue-peek-log { height: 96px; font-size: 11px; }
+.queue-peek-log:empty::before { content: 'Waiting for the first lines of the log…'; color: var(--muted); }
+.queue-peek-foot { font-size: 11px; margin-top: 8px; text-align: right; }
+
+@media (prefers-reduced-motion: reduce) {
+    .queue-peek { animation: none; }
+}
+
+/* --------------------------------------------- overview services, folded -- */
+/* From Kaspa Quick Start. The counts are the card: each one a filter, and only
+   a clicked one's tiles show. Appended after the theme layer on purpose -- rules
+   earlier in this file have been silently overridden by it before. */
+
+.node-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+}
+.node-head h3 { margin: 0; flex: 0 0 auto; }
+
+.svc-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.svc-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: none;
+}
+.svc-filter:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+.svc-filter.active { background: var(--panel-2); color: var(--accent); border-color: var(--accent-dim); }
+.svc-filter:disabled { opacity: 0.45; cursor: default; }
+
+/* The status dot, on the chips and on the tiles. Lit, so a glance is enough. */
+.svc-dot {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--line);
+}
+.svc-dot.ok { background: var(--ok); box-shadow: 0 0 9px 2px color-mix(in srgb, var(--ok) 75%, transparent); }
+.svc-dot.warn { background: var(--warn); box-shadow: 0 0 9px 2px color-mix(in srgb, var(--warn) 75%, transparent); }
+.svc-dot.bad { background: var(--danger); box-shadow: 0 0 9px 2px color-mix(in srgb, var(--danger) 80%, transparent); }
+
+/* Many small tiles, so every container fits without scrolling. */
+.services-grid.compact {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 6px;
+    margin: 14px 0 4px;
+}
+.services-grid.compact .svc-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 4px 8px;
+}
+.services-grid.compact .svc-card.absent { opacity: 0.6; }
+.svc-meta { min-width: 0; }
+.services-grid.compact .svc-meta strong {
+    display: block;
+    font-size: 12px;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.services-grid.compact .svc-meta small {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#ov-services-hint { margin-top: 8px; }
+
+/* -------------------------------------------------------- tunnel & domains -- */
+/* Appended after the theme layer, like the services card, so nothing earlier
+   in the file can quietly override it. */
+
+.verdict.warn { color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); }
+
+#tab-tunnel h3.sub { margin: 18px 0 4px; font-size: 13px; }
+
+/* The three permissions, laid out the way Cloudflare's token form shows them:
+   resource type, resource, access. */
+.perm-table { border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+.perm-table td { padding: 4px 14px 4px 0; border-bottom: 1px solid var(--line); }
+.perm-table td:last-child { color: var(--accent); font-weight: 600; }
+
+.route-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+}
+.route-row:last-child { border-bottom: 0; }
+.route-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.route-main a { font-weight: 600; overflow-wrap: anywhere; }
+.route-main .muted { font-size: 12px; overflow-wrap: anywhere; }
+.route-warn { color: var(--warn) !important; }
+
+/* name . domain, on one line while there is room for it. */
+.pub-name { display: flex; align-items: flex-end; gap: 6px; flex-wrap: wrap; }
+.pub-name label { flex: 1 1 140px; margin-bottom: 0; }
+.pub-dot { padding-bottom: 10px; font-weight: 700; color: var(--muted); }
+
+/* The Setup API token guide: room between steps, since each one is a field to
+   find and fill on another screen. */
+.guide .steps li { margin: 9px 0; line-height: 1.5; }
+.guide .perm-table { margin: 8px 0 6px; }
+.guide p { margin: 6px 0; }
+
+/* -------------------------------------------------------------- minecraft */
+
+/* Two cards stacked in one grid cell, spaced like the grid itself. */
+
+/* The two ways in, one per edition: what the game calls the field, then the
+   address to type into it. */
+.mc-join[hidden] { display: none; }
+.mc-join { display: grid; gap: 10px; margin-top: 12px; }
+.mc-join-row {
+    display: grid;
+    gap: 3px;
+    padding: 9px 11px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+}
+.mc-join-row .muted { font-size: 13px; }
+.mc-join-row code { font-family: var(--mono); font-size: 14px; overflow-wrap: anywhere; user-select: all; }
+.mc-edition { font-weight: 600; }
+
+/* A player row: name, edition, then whatever can be done to them. The buttons
+   drop under the name when the card is narrow, rather than squeezing the name
+   into a column one letter wide. */
+#tab-minecraft .media-row { flex-wrap: wrap; }
+.mc-player { flex: 1 1 150px; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mc-player strong { overflow-wrap: anywhere; font-weight: 550; }
+.mc-player .muted { font-size: 12.5px; }
+.mc-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+#tab-minecraft button.mini { padding: 4px 10px; font-size: 13px; }
+
+/* Add rows: the edition picker stays its own size, the name takes the rest,
+   and the button goes onto a line of its own before the name box gets too
+   small to read what was typed. */
+.mc-add { align-items: center; }
+.mc-add input { flex: 1 1 140px; min-width: 0; margin: 0; }
+.mc-add select { flex: none; }
+
+.mc-log { height: min(56vh, 520px); }
+#mc-players-note { margin: 0 0 16px; }
+.mc-command-out[hidden] { display: none; }
+.mc-command-out { margin-top: 10px; max-height: 160px; }
+.mc-code { font-family: var(--mono); font-size: 15px; font-weight: 650; letter-spacing: 0.04em; user-select: all; }
+.mc-consoles-actions { align-items: center; }
+#mc-world-progress[hidden] { display: none; }
+#mc-world-progress { margin-top: 12px; }
+#mc-world-file { padding: 6px; }
+
+/* -------------------------------------------------------------- tailscale */
+
+.row-link { align-self: center; font-size: 13.5px; }
+
+/* Commands to type. Selectable in one go, and wrapped rather than scrolled:
+   the install line is the longest thing on the page on a phone. */
+pre.cmd {
+    margin: 6px 0;
+    padding: 8px 10px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+
+/* The checklist above the HTTPS switches: each line says whether it is done. */
+.ts-checks { list-style: none; margin: 6px 0 4px; padding: 0; display: grid; gap: 6px; }
+.ts-checks li { display: flex; align-items: baseline; gap: 9px; }
+.ts-checks .svc-dot { transform: translateY(-1px); }
+
+/* One row per app, or per device: what it is and its addresses on the left,
+   the switch on the right. Long addresses wrap rather than push it off. */
+.ts-serve, .ts-devices { display: grid; gap: 8px; margin: 10px 0; }
+.ts-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 10px 12px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+}
+.ts-row-main { flex: 1 1 0; min-width: 0; display: grid; gap: 3px; }
+.ts-row-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; }
+.ts-row-main .muted { font-size: 12.5px; }
+.ts-row-main a, .ts-row-main code { overflow-wrap: anywhere; }
+.ts-row .tag { font-weight: 500; }
+.ts-addr { display: flex; align-items: center; gap: 6px; min-width: 0; font-family: var(--mono); font-size: 12.5px; }
+.ts-addr span { overflow-wrap: anywhere; min-width: 0; }
+/* Copy buttons beside links and file-manager addresses. Small, and never
+   squeezed: the address beside them wraps instead. */
+button.copy-btn { padding: 2px 9px; font-size: 12px; flex: none; margin-left: 6px; }
+.media-row button.copy-btn { margin-left: 0; }
+.ts-row-note { flex-basis: 100%; font-size: 12.5px; margin: 0; }
+.ts-row-note.warn { color: var(--warn); }
+
+.ts-os-pick { margin: 14px 0 4px; }
+.ts-os[hidden] { display: none; }
+
+
+/* ------------------------------------------------------------- backups --- */
+
+/* One row per app: its switch, what it copies, how the last copy went. */
+.snap-list { display: grid; gap: 0; margin-top: 14px; border-top: 1px solid var(--line); }
+.snap-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name action" "what what" "mirror mirror" "status status" "pick pick";
+    gap: 2px 12px;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+}
+.snap-row > label { grid-area: name; }
+.snap-row > .hint { grid-area: what; margin: 2px 0 0 26px; }
+.snap-row > .snap-status { grid-area: status; margin-left: 26px; font-size: 13px; }
+.snap-row > button { grid-area: action; }
+.snap-row.absent, .app-update-row.absent { opacity: 0.55; }
+.ok-text { color: var(--ok); }
+.bad-text { color: var(--warn); }
+
+.restore-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.restore-copies { list-style: none; margin: 0; padding: 0; }
+.restore-copy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 12px;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+}
+.restore-copy .restore-when { font-weight: 600; }
+.restore-copy .muted { grid-column: 1; font-size: 13px; }
+.restore-copy button { grid-column: 2; grid-row: 1 / span 2; }
+.restore-options { display: grid; gap: 8px; margin-top: 12px; }
+.restore-options label.check { align-items: flex-start; font-size: 13px; color: var(--muted); }
+.restore-options label.check input { margin-top: 2px; }
+
+@media (max-width: 860px) {
+    .restore-list { grid-template-columns: 1fr; }
+}
+#tab-backups button.mini { padding: 5px 12px; font-size: 13px; }
+/* Its own row: it is also a .hint, which would otherwise put it on top of the description. */
+.snap-row > .snap-mirror { grid-area: mirror; margin: 6px 0 4px 26px; }
+.snap-logs ul { margin: 6px 0 0; padding-left: 18px; }
+/* The files mirror's folder picker. */
+.snap-row > .mirror-pick { grid-area: pick; margin: 8px 0 0 26px; }
+.mirror-pick > summary { cursor: pointer; color: var(--accent, inherit); font-size: 13px; }
+.mirror-folders { margin-top: 8px; display: grid; gap: 12px; }
+.mirror-group { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.mirror-head { margin-bottom: 4px; }
+.mirror-folders label.mirror-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding-left: 22px; font-size: 13px; }
+.mirror-folders label.mirror-item > span:nth-of-type(1) { overflow-wrap: anywhere; }
+
+/* Global settings, Update the apps: one row per app. */
+.app-updates { display: grid; margin-top: 14px; border-top: 1px solid var(--line); }
+.app-update-row {
+    display: grid;
+    grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr) auto;
+    gap: 6px 14px;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+}
+.app-update-row .status-line { margin: 0; }
+.app-update-row .row { margin: 0; flex-wrap: nowrap; }
+@media (max-width: 860px) {
+    .app-update-row { grid-template-columns: 1fr; }
+}
+.snap-logs li { margin: 2px 0; }
