@@ -2,7 +2,7 @@
 #
 # Develop against a running stack.
 #
-# The installer copies this repo into ~/.quickstart-home and `docker build` bakes the
+# The installer copies this repo into ~/.minecraft-panel and `docker build` bakes the
 # manager's files into an image, so editing the repo normally changes nothing
 # that is running -- there are three copies and the browser sees the third.
 #
@@ -19,13 +19,13 @@
 #   - server.js and lib/ need `./dev.sh restart` -- Node does not reload itself
 #
 # `watch` removes both of those chores. Nothing outside manager/ is mounted,
-# though: docker-compose.yml, nextcloud/ and the installers are read from the
+# though: docker-compose.yml and the installers are read from the
 # install directory, so changing those still means ./dev.sh sync.
 
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-STACK_DIR="${QSH_STACK_DIR:-$HOME/.quickstart-home}"
+STACK_DIR="${QSH_STACK_DIR:-$HOME/.minecraft-panel}"
 OVERRIDE="$STACK_DIR/conf/dev.yml"
 
 if [ -t 1 ]; then
@@ -69,7 +69,7 @@ dc() {
 # that `sync` leaves the install exactly as a re-install or an Update would.
 # dev.sh was missing here, which left the install directory's copy of this
 # script as whatever the last real install put there.
-STACK_ITEMS="docker-compose.yml manager nextcloud familyhub uninstall.sh dev.sh README.md"
+STACK_ITEMS="docker-compose.yml manager uninstall.sh dev.sh README.md"
 
 # Hands back anything in the install directory this user does not own --
 # root's, usually, from an in-panel Update before it learned to chown what it
@@ -205,7 +205,7 @@ case "${1:-status}" in
         # comparison below fails on two identical numbers unless it is trimmed
         # the same way the served size already is.
         local_size=$(wc -c < "$REPO/manager/public/app.js" | tr -d ' \n')
-        served_size=$($DOCKER_SUDO docker exec quickstart-home-manager sh -c 'wc -c < /app/public/app.js' 2>/dev/null | tr -d ' \n' || echo "?")
+        served_size=$($DOCKER_SUDO docker exec minecraft-panel-manager sh -c 'wc -c < /app/public/app.js' 2>/dev/null | tr -d ' \n' || echo "?")
         printf '\n  repo app.js   %s bytes\n' "$local_size"
         printf '  served app.js %s bytes\n' "$served_size"
         if [ "$local_size" = "$served_size" ]; then

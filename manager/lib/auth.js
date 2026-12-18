@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
-const COOKIE_NAME = 'quickstart_home_session';
+const COOKIE_NAME = 'minecraft_panel_session';
 const SCRYPT_KEYLEN = 32;
 
 const SESSION_SECRET =

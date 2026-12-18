@@ -12,7 +12,7 @@ import { isSafeHostPath } from './apps.js';
  * guard a throwaway container runs before it writes anything.
  */
 
-export const IMAGE = 'quickstart-home/manager:1';
+export const IMAGE = 'minecraft-panel/manager:1';
 
 /** Where removable drives appear once the desktop has mounted them. */
 const SEARCH_ROOTS = ['/media', '/run/media', '/mnt'];

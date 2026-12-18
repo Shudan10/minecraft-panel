@@ -32,9 +32,9 @@ export const UNITS = {
         tab: 'server',
         profile: 'minecraft',
         services: ['minecraft'],
-        containers: ['quickstart-home-minecraft'],
-        primary: 'quickstart-home-minecraft',
-        volumes: ['quickstart-home-minecraft-data'],
+        containers: ['minecraft-panel-minecraft'],
+        primary: 'minecraft-panel-minecraft',
+        volumes: ['minecraft-panel-minecraft-data'],
         // Pulled from Docker Hub and possibly shared with anything else on the
         // machine running a Minecraft server, so never removed.
         images: [],

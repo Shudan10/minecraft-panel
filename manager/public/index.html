@@ -8,14 +8,14 @@
      in a band with blank bars above and below. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<title>Quick Start Home</title>
+<title>Minecraft Panel</title>
 
 <!-- Installable to a home screen. `mobile-web-app-capable` is the standard
      name; the apple- prefixed one is still what older iOS reads, so both. -->
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Home">
+<meta name="apple-mobile-web-app-title" content="Minecraft">
 <!-- black-translucent puts the page behind the status bar, which is only
      sensible because of viewport-fit and the safe-area padding above. -->
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -38,7 +38,7 @@
 <!-- ------------------------------------------------------------ sign in -->
 <section id="login" class="login hidden">
   <form class="login-card" id="login-form">
-    <div class="brand">Quick Start Home</div>
+    <div class="brand">Minecraft Panel</div>
     <p class="muted">Sign in to manage this server.</p>
     <label>
       Admin password
@@ -61,7 +61,7 @@
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-head">
       <span class="brand">
-        <span class="label">Quick Start Home</span>
+        <span class="label">Minecraft Panel</span>
       </span>
       <button id="sidebar-toggle" class="icon-button" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
@@ -576,7 +576,7 @@
             <div><dt>Install directory</dt><dd id="global-stack-dir">–</dd></div>
           </dl>
           <label class="inline">Source
-            <input id="global-repo" value="Shudan10/Home" size="30">
+            <input id="global-repo" value="Shudan10/minecraft-panel" size="30">
           </label>
           <label class="inline">Branch or tag
             <input id="global-ref" value="main" size="16">
@@ -718,7 +718,7 @@
               rather than all day. The worlds, the allow list, operators and the
               panel's own settings are saved as dated copies that the Restore
               tab can put back whole, in a folder named
-              <code>Home Server backups</code> on the drive.
+              <code>Minecraft Panel backups</code> on the drive.
             </p>
             <label class="check">
               <input type="checkbox" id="snap-enabled"> Back up every night at 3 AM
@@ -881,10 +881,10 @@
               <li>Every world on the server goes with it.</li>
               <li>Base images shared with your other projects are skipped
                 automatically rather than pulled out from under them.</li>
-              <li>One small helper image (<code>docker:cli</code>) is fetched to do
+              <li>One small helper image (<code>docker:29.9.3-cli</code>) is fetched to do
                 the removing, and is the one thing left behind, because it cannot
                 delete the image it is running from. Clear it with
-                <code>docker rmi docker:cli</code>.</li>
+                <code>docker rmi docker:29.9.3-cli</code>.</li>
               <li>There is no undo, and no cancelling once it starts. The log
                 appears on screen and runs until this panel is removed.</li>
             </ul>

@@ -257,7 +257,7 @@ $('logout').addEventListener('click', async () => {
 
 // --------------------------------------------------------- navigation ---
 
-const SIDEBAR_KEY = 'quickstart-home-sidebar';
+const SIDEBAR_KEY = 'minecraft-panel-sidebar';
 const MOBILE = () => window.matchMedia('(max-width: 860px)').matches;
 
 function selectTab(name) {
@@ -2659,7 +2659,7 @@ document.addEventListener('click', async (event) => {
 // Log text size, kept per view. Each log is read for its own reasons -- one
 // gets skimmed for a single line, another gets stared at -- so a size that
 // suits one is rarely the size that suits the next.
-const LOG_ZOOM_KEY = 'quickstart-home-log-size';
+const LOG_ZOOM_KEY = 'minecraft-panel-log-size';
 const LOG_SIZE_MIN = 9;
 const LOG_SIZE_MAX = 22;
 const LOG_SIZE_DEFAULT = 11.5;
@@ -3571,7 +3571,7 @@ async function waitForPanelRestart(note) {
             wentDown = true;
         }
     }
-    kResult('password-result', 'The panel has not come back. Check `docker logs quickstart-home-manager`.', true);
+    kResult('password-result', 'The panel has not come back. Check `docker logs minecraft-panel-manager`.', true);
 }
 
 $('password-save').addEventListener('click', async () => {
@@ -3853,7 +3853,7 @@ function followPanelUpdate() {
         if (Date.now() > deadline) {
             return finishAction({
                 status: 'failed',
-                error: 'the panel did not come back within fifteen minutes. Run: docker logs quickstart-home-panel-update',
+                error: 'the panel did not come back within fifteen minutes. Run: docker logs minecraft-panel-update',
             });
         }
         setTimeout(tick, 2000);

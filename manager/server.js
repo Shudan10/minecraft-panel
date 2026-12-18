@@ -685,7 +685,7 @@ async function portsInUse() {
 
     try {
         const { stdout } = await dockerctl.docker(
-            ['run', '--rm', '--network', 'host', 'quickstart-home/manager:1', 'cat', '/proc/net/tcp', '/proc/net/tcp6'],
+            ['run', '--rm', '--network', 'host', 'minecraft-panel/manager:1', 'cat', '/proc/net/tcp', '/proc/net/tcp6'],
             { timeoutMs: 30_000 },
         );
         for (const line of stdout.split('\n')) {
@@ -714,7 +714,7 @@ route('POST', /^\/api\/panel\/port$/, async (req, res) => {
     if (!Number.isInteger(wanted) || wanted < 1 || wanted > 65535) return fail(res, 400, 'That is not a port number.');
 
     const env = readEnvFile();
-    const current = Number(env.GUI_PORT) || 8420;
+    const current = Number(env.GUI_PORT) || 8425;
     if (wanted === current) return sendJson(res, 200, { ok: true, unchanged: true });
 
     const taken = (await portsInUse()).get(wanted);
@@ -1180,7 +1180,7 @@ route('GET', /^\/api\/system$/, async (req, res) => {
         stackDir: STACK_HOST,
         stackRepo: selfservice.STACK_REPO,
         lastUpdate: selfservice.lastUpdate(),
-        panelPort: Number(readEnvFile().GUI_PORT) || 8420,
+        panelPort: Number(readEnvFile().GUI_PORT) || 8425,
         panelBind: managerBind(),
     });
 });
@@ -1316,7 +1316,7 @@ function hostAllowed(header) {
     if (net.isIP(name)) return true;
     if (name === 'localhost' || name.endsWith('.localhost')) return true;
     if (name.endsWith('.local') || name.endsWith('.ts.net')) return true;
-    if (['manager', 'quickstart-home-manager', machineName, os.hostname().toLowerCase()].includes(name)) return true;
+    if (['manager', 'minecraft-panel-manager', machineName, os.hostname().toLowerCase()].includes(name)) return true;
     if (machineName && name.split('.')[0] === machineName) return true;
     const extra = String(readEnvFile().PANEL_ALLOWED_HOSTS || '').toLowerCase().split(/[\s,]+/).filter(Boolean);
     return extra.includes(name);
@@ -1498,7 +1498,7 @@ bootstrap()
             console.error('cannot listen', err);
             process.exit(1);
         });
-        server.listen(PORT, '0.0.0.0', () => log(`Quick Start Home listening on :${PORT}`));
+        server.listen(PORT, '0.0.0.0', () => log(`Minecraft Panel listening on :${PORT}`));
     })
     .catch((err) => {
         console.error('failed to start', err);

@@ -131,7 +131,7 @@ async function probeLanAddress() {
     try {
         const { stdout } = await run(
             'docker',
-            ['run', '--rm', '--network', 'host', 'quickstart-home/manager:1', 'node', '-e', probe],
+            ['run', '--rm', '--network', 'host', 'minecraft-panel/manager:1', 'node', '-e', probe],
             { timeoutMs: 20_000 },
         );
         const ip = String(stdout).trim().split('\n').pop().trim();
@@ -173,7 +173,7 @@ export async function tailscale({ force = false } = {}) {
         'curl -s --max-time 5 --unix-socket "$S" http://local-tailscaled.sock/localapi/v0/status';
     let value = null;
     try {
-        const { stdout } = await run('docker', ['run', '--rm', '-v', '/:/host:ro', 'quickstart-home/manager:1', 'sh', '-c', script], {
+        const { stdout } = await run('docker', ['run', '--rm', '-v', '/:/host:ro', 'minecraft-panel/manager:1', 'sh', '-c', script], {
             timeoutMs: 20_000,
         });
         const status = stdout.trim() ? JSON.parse(stdout) : null;

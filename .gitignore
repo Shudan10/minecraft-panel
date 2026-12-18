@@ -1,5 +1,5 @@
 # This repository is the source of the stack. A running stack keeps its state
-# somewhere else (~/.quickstart-home by default), so nothing generated belongs
+# somewhere else (~/.minecraft-panel by default), so nothing generated belongs
 # here.
 #
 # The risk this guards against is someone pointing STACK_DIR at a checkout, or
@@ -8,8 +8,8 @@
 
 # ---------------------------------------------------------------- secrets --
 
-# Written by the installer. Holds the generated database passwords and the
-# panel's password hash.
+# Written by the installer and the panel. Holds the panel's password hash and
+# the server's settings.
 .env
 .env.*
 !.env.example
@@ -24,13 +24,9 @@ id_rsa*
 
 # ------------------------------------------------- generated stack state --
 
-# Everything the panel writes: manager.json, proxies.json, domains.json,
-# apps.json, the port overrides, and the per-app build and last-run records.
+# Everything the panel writes: manager.json, apps.json, the port override, and
+# the build and last-run records.
 /conf/
-
-# From before the Cloudflare Tunnel: nginx vhosts and issued certificates that
-# an older install may still have lying in the stack directory.
-/proxy/
 
 # Container data if a volume is ever bound into the checkout.
 /data/

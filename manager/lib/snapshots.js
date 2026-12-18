@@ -24,7 +24,7 @@ import { cancelRequested } from './jobs.js';
  */
 
 /** The folder on the drive. */
-export const ROOT = 'Home Server backups';
+export const ROOT = 'Minecraft Panel backups';
 
 /*
  * Each service and how to copy it.
@@ -39,7 +39,7 @@ export const SERVICES = [
         key: 'minecraft',
         label: 'Minecraft',
         what: 'The worlds, the allow list, operators and server settings. The game downloads the rest again by itself.',
-        volume: 'quickstart-home-minecraft-data',
+        volume: 'minecraft-panel-minecraft-data',
         items: ['.'],
         exclude: ['./cache', './libraries', './versions', './logs'],
         app: MINECRAFT_CONTAINER,

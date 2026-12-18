@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
-# One-command installer for a personal home server with a web control panel.
+# One-command installer for a Minecraft server with a web control panel.
 #
-#   curl -fsSL https://raw.githubusercontent.com/Shudan10/Home/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/Shudan10/minecraft-panel/main/install.sh | bash
 #
 # Installs Docker if it is missing, fetches the stack, and starts the control
-# panel. Nothing else is installed here: apps are installed from the panel, by
-# somebody who has seen what they are and asked for them.
+# panel. Nothing else is installed here: the server itself is installed from
+# the panel, by somebody who has seen what it is and asked for it.
 #
 # Everything it creates lives in one directory and a handful of docker objects,
 # all removable with uninstall.sh.
@@ -15,16 +15,16 @@ set -euo pipefail
 
 # ------------------------------------------------------------------ config --
 
-STACK_REPO="${QSH_STACK_REPO:-Shudan10/Home}"
+STACK_REPO="${QSH_STACK_REPO:-Shudan10/minecraft-panel}"
 STACK_REF="${QSH_STACK_REF:-main}"
-STACK_DIR="${QSH_STACK_DIR:-$HOME/.quickstart-home}"
+STACK_DIR="${QSH_STACK_DIR:-$HOME/.minecraft-panel}"
 # Not 8080. That is the first port anyone reaches for when 80 belongs to
 # something else, and only one thing on a machine can hold it -- a control panel
 # sitting there is a panel in the way of the job it exists to do. Nothing
-# expects one on 8420, which is the point. --gui-port changes it, and so does
+# expects one on 8425, which is the point. --gui-port changes it, and so does
 # the panel itself once it is running.
-GUI_PORT="${QSH_GUI_PORT:-8420}"
-# Every interface, because a home server is a thing you open from the sofa. That
+GUI_PORT="${QSH_GUI_PORT:-8425}"
+# Every interface, because a game server is a thing you open from the sofa. That
 # is also why the password below is not optional: this panel holds the Docker
 # socket, which is root on the host.
 MANAGER_BIND="${QSH_MANAGER_BIND:-0.0.0.0}"
@@ -35,7 +35,7 @@ SKIP_DOCKER_INSTALL="${QSH_SKIP_DOCKER_INSTALL:-0}"
 # Set when this run generated the password, so the summary knows to print it.
 GENERATED_PASSWORD=0
 
-MANAGER_IMAGE="quickstart-home/manager:1"
+MANAGER_IMAGE="minecraft-panel/manager:1"
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -51,8 +51,8 @@ while [ $# -gt 0 ]; do
             cat <<'USAGE'
 Usage: install.sh [options]
 
-  --dir <path>          Where to install (default: ~/.quickstart-home)
-  --gui-port <port>     Web control panel port (default: 8420)
+  --dir <path>          Where to install (default: ~/.minecraft-panel)
+  --gui-port <port>     Web control panel port (default: 8425)
   --bind <address>      Address the panel listens on (default: 0.0.0.0)
   --password <pass>     Password for the panel. One is generated and printed
                         if you do not supply one.
@@ -367,13 +367,13 @@ dc() {
 # Exactly the set the panel's own Update replaces (CODE_ITEMS in
 # manager/lib/selfservice.js) and dev.sh copies. Keep the three in step: an item
 # one of them forgets is an item that silently stops being updated.
-CODE_ITEMS="docker-compose.yml manager nextcloud familyhub uninstall.sh dev.sh README.md"
+CODE_ITEMS="docker-compose.yml manager uninstall.sh dev.sh README.md"
 
 # Hands back anything under the stack directory that the person running this
 # does not own.
 #
 # The panel's Update runs in a container as root, and before it learned to
-# chown what it copies it left manager/, nextcloud/ and the rest owned by root.
+# chown what it copies it left manager/ and the rest owned by root.
 # Nothing looked wrong until the next re-install, whose `rm -rf` could not get
 # into a root-owned directory and ended the install under set -e, part-way and
 # with only "Permission denied" to go on. Files the panel creates in conf/ are
@@ -462,19 +462,15 @@ fetch_stack() {
 
 random_hex() { head -c "${1:-32}" /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 
-# Keys .env no longer means anything by. HTTP_PORT and HTTPS_PORT were the
-# ports of the nginx proxy that published apps before the Cloudflare Tunnel
-# replaced it; nothing reads them now, and leaving them suggests something
-# still listens there.
-OBSOLETE_ENV_KEYS="HTTP_PORT HTTPS_PORT"
+# Keys .env no longer means anything by. None yet; the mechanism stays so one
+# can be listed here when a setting goes away.
+OBSOLETE_ENV_KEYS=""
 
 # Sets KEY=VALUE pairs in .env and leaves every other line exactly as it was.
 #
-# The file is not the installer's alone. The panel writes the Nextcloud
-# passwords, the Cloudflare and Mullvad tokens, the Minecraft settings and the
-# rest into it, and the old version of this rewrote it from a heredoc of the
-# seven keys it knew -- so re-running the installer to change a port quietly
-# deleted the database password of a Nextcloud that was still using it.
+# The file is not the installer's alone. The panel writes the Minecraft
+# settings and the rest into it, and a version of this that rewrote it from a
+# heredoc of the keys it knew would quietly delete them on every re-install.
 #
 # A key already in the file is replaced where it stands, and any later copy of
 # it dropped, so there is one value and no question which one counts; a key not
@@ -572,7 +568,7 @@ write_env() {
         existing_secret="$(env_get SESSION_SECRET)"
         for key in $OBSOLETE_ENV_KEYS; do
             if grep -q "^$key=" "$env_file"; then
-                say "Dropping $key from .env: it belonged to the nginx proxy the Cloudflare Tunnel replaced"
+                say "Dropping $key from .env: nothing reads it any more"
             fi
         done
     else
@@ -696,7 +692,7 @@ prompt_for_password() {
 
 # ------------------------------------------------------------------- main ----
 
-printf '\n%sQuick Start Home%s\n' "$B" "$R"
+printf '\n%sMinecraft Panel%s\n' "$B" "$R"
 printf '%sinstall dir%s %s\n' "$DIM" "$R" "$STACK_DIR"
 printf '%spanel%s       http://localhost:%s\n\n' "$DIM" "$R" "$GUI_PORT"
 
@@ -709,8 +705,8 @@ prompt_for_password
 
 # One image, and it is the panel's. Nothing else is built here.
 #
-# Everything the stack can run is installed from the panel, by somebody who has
-# seen what it is and asked for it. What this script installs is the thing that
+# The Minecraft server is installed from the panel, by somebody who has seen
+# what it is and asked for it. What this script installs is the thing that
 # installs the rest.
 say "Building the control panel"
 dc build manager || die "Could not build the manager image."
@@ -730,17 +726,17 @@ dc up -d manager || die "Could not start the control panel."
 # ----------------------------------------------------------------- summary ---
 
 printf '\n%s─────────────────────────────────────────────────%s\n' "$DIM" "$R"
-printf '%sYour home server control panel is running.%s\n\n' "$GRN$B" "$R"
+printf '%sYour Minecraft control panel is running.%s\n\n' "$GRN$B" "$R"
 printf '  Control panel   %shttp://localhost:%s%s\n' "$B" "$GUI_PORT" "$R"
 if ! is_loopback_bind; then
     printf '                  %sand on this machine'"'"'s address on your network, same port%s\n' "$DIM" "$R"
 fi
-printf '  Installed       %sthe panel only. Every app is installed from it%s\n' "$DIM" "$R"
+printf '  Installed       %sthe panel only. The server is installed from it%s\n' "$DIM" "$R"
 
 if [ "$GENERATED_PASSWORD" = "1" ]; then
     printf '\n  %sPassword%s        %s%s%s\n' "$B" "$R" "$B$GRN" "$ADMIN_PASSWORD" "$R"
     printf '                  %swrite this down now: only a scrambled copy is stored, so it%s\n' "$YLW" "$R"
-    printf '                  %scannot be read back. Change it under Global settings.%s\n' "$YLW" "$R"
+    printf '                  %scannot be read back. Change it under Panel settings.%s\n' "$YLW" "$R"
 elif [ "$AUTH_STATE" = "set" ]; then
     printf '  Sign in         %swith the password you supplied%s\n' "$DIM" "$R"
 else
@@ -749,16 +745,10 @@ fi
 
 cat <<SUMMARY
 
-  First run        Open the panel and press Install on Nextcloud. It builds the
-                   image and creates the containers, then leaves them stopped;
-                   its switch in the sidebar starts it. Every service works the
-                   same way, and each has an Uninstall tab that takes its data
-                   with it.
-
-  A web address    Tunnel & domains puts any app on a domain you have on
-                   Cloudflare, like meals.yourdomain.com, through a Cloudflare
-                   Tunnel. No ports to open on your router and no certificates
-                   to manage: paste one Cloudflare API token and pick a name.
+  First run        Open the panel and press Install Minecraft. It downloads the
+                   server image and creates the container, then leaves it
+                   stopped. Accept the EULA under Settings, and the switch in
+                   the sidebar starts it.
 
   Everything lives in ${STACK_DIR}
   Remove it all with:
@@ -769,5 +759,5 @@ printf '%s───────────────────────�
 
 say "First lines from the control panel"
 sleep 3
-$DOCKER_SUDO docker logs --tail 25 quickstart-home-manager 2>&1 || true
-printf '\n%sFollow along with:%s docker logs -f quickstart-home-manager\n\n' "$DIM" "$R"
+$DOCKER_SUDO docker logs --tail 25 minecraft-panel-manager 2>&1 || true
+printf '\n%sFollow along with:%s docker logs -f minecraft-panel-manager\n\n' "$DIM" "$R"

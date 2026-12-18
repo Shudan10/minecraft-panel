@@ -28,7 +28,7 @@ for file in $staged; do
             note "$file is an environment file; it holds generated passwords." ;;
         *.pem|*.key|*.p12|*.pfx|id_rsa*)
             note "$file looks like a private key or certificate." ;;
-        conf/*|*/conf/*.json|proxy/conf.d/*|proxy/letsencrypt/*)
+        conf/*|*/conf/*.json)
             note "$file is state the panel generates at runtime, not source." ;;
     esac
 done

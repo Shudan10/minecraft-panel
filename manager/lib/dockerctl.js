@@ -31,8 +31,8 @@ export function killJob(jobId) {
     return killed;
 }
 
-const MANAGER_CONTAINER = process.env.MANAGER_CONTAINER || 'quickstart-home-manager';
-const MINECRAFT_CONTAINER = process.env.MINECRAFT_CONTAINER || 'quickstart-home-minecraft';
+const MANAGER_CONTAINER = process.env.MANAGER_CONTAINER || 'minecraft-panel-manager';
+const MINECRAFT_CONTAINER = process.env.MINECRAFT_CONTAINER || 'minecraft-panel-minecraft';
 
 export { MANAGER_CONTAINER, MINECRAFT_CONTAINER };
 

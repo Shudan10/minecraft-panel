@@ -26,8 +26,8 @@ import { STACK_LOCAL, hostPath } from './paths.js';
  * with sixteen zeros. That UUID is what tells the two apart in every list here.
  */
 
-export const CONTAINER = 'quickstart-home-minecraft';
-export const VOLUME = 'quickstart-home-minecraft-data';
+export const CONTAINER = 'minecraft-panel-minecraft';
+export const VOLUME = 'minecraft-panel-minecraft-data';
 
 const HELPER_IMAGE = 'alpine:3.21';
 const BEDROCK_PREFIX = '.';
@@ -433,7 +433,7 @@ export async function act(input, cfg) {
             await editList(running, 'banned-players.json', (list) =>
                 list.some(sameEntry(who))
                     ? list
-                    : [...list, { uuid: who.uuid, name: who.name, created: banDate(), source: 'Quick Start Home', expires: 'forever', reason: reason || 'Banned by an operator.' }],
+                    : [...list, { uuid: who.uuid, name: who.name, created: banDate(), source: 'Minecraft Panel', expires: 'forever', reason: reason || 'Banned by an operator.' }],
             );
             return `${who.name} is banned.`;
         }
@@ -630,7 +630,7 @@ done
 echo "QSH_WORLD=$n"
 `;
 
-const IMPORT_HELPER = 'quickstart-home/manager:1';
+const IMPORT_HELPER = 'minecraft-panel/manager:1';
 
 function worldNameFrom(raw) {
     const cleaned = path

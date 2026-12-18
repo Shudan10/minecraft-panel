@@ -22,8 +22,8 @@ import { readEnvFile } from './store.js';
  * Mounting host-path onto the same host-path makes the CLI and the daemon agree.
  */
 
-const PANEL_IMAGE = 'quickstart-home/manager:1';
-export const STACK_REPO = process.env.STACK_REPO || 'Shudan10/Home';
+const PANEL_IMAGE = 'minecraft-panel/manager:1';
+export const STACK_REPO = process.env.STACK_REPO || 'Shudan10/minecraft-panel';
 
 /*
  * A value made safe to paste into the generated shell scripts below.
@@ -142,7 +142,7 @@ sleep 2
 ${compose} up -d --force-recreate manager
 `;
     const container = await detach({
-        name: 'quickstart-home-panel-restart',
+        name: 'minecraft-panel-restart',
         image: PANEL_IMAGE,
         script,
         mounts: [`${STACK_HOST}:${STACK_HOST}`],
@@ -162,7 +162,7 @@ const CODE_ITEMS = ['docker-compose.yml', 'manager', 'uninstall.sh', 'dev.sh', '
 
 const ghHeaders = {
     Accept: 'application/vnd.github+json',
-    'User-Agent': 'quickstart-home-panel',
+    'User-Agent': 'minecraft-panel',
 };
 
 /** The commit a branch or tag currently points at. */
@@ -390,7 +390,7 @@ ${compose} up -d --force-recreate manager || {
     // Runs from the panel's own image, which already carries docker, compose,
     // buildx and curl, so nothing extra is pulled to do this.
     const container = await detach({
-        name: 'quickstart-home-panel-update',
+        name: 'minecraft-panel-update',
         image: PANEL_IMAGE,
         script,
         mounts: [`${STACK_HOST}:${STACK_HOST}`],
@@ -403,11 +403,11 @@ ${compose} up -d --force-recreate manager || {
 // Every container the stack runs except the panel itself. Keep in step with
 // STACK_CONTAINERS in dockerctl.js and the list in uninstall.sh.
 const CONTAINERS = [
-    'quickstart-home-minecraft',
+    'minecraft-panel-minecraft',
     // The panel's other helpers. They remove themselves when they finish, so
     // these are only ever one that died part-way and still holds its name.
-    'quickstart-home-panel-update',
-    'quickstart-home-panel-restart',
+    'minecraft-panel-update',
+    'minecraft-panel-restart',
 ];
 
 /**
@@ -418,16 +418,16 @@ const CONTAINERS = [
  * who pressed the button never saw a word of it. Everything it can narrate
  * happens first; it is taken away last, and its disappearing is the finish.
  */
-const PANEL_CONTAINER = 'quickstart-home-manager';
+const PANEL_CONTAINER = 'minecraft-panel-manager';
 
 // Everything the stack keeps: every named volume in docker-compose.yml. The
 // script also removes whatever compose has labelled as this project's, so one
 // added there later is not missed here.
 const VOLUMES = [
-    'quickstart-home-minecraft-data',
+    'minecraft-panel-minecraft-data',
 ];
 
-const NETWORKS = ['quickstart-home-net'];
+const NETWORKS = ['minecraft-panel-net'];
 
 /*
  * The image this teardown runs in. Pinned, like every other image the stack
@@ -511,7 +511,7 @@ for c in ${CONTAINERS.join(' ')}; do
 done
 
 echo "Removing images the stack built"
-for i in $(docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep '^quickstart-home/' | grep -v '^quickstart-home/manager'); do
+for i in $(docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep '^minecraft-panel/' | grep -v '^minecraft-panel/manager'); do
   if docker rmi -f "$i" >/dev/null 2>&1; then echo "  removed $i"; else keep "image $i"; fi
 done
 
@@ -523,7 +523,7 @@ done
 
 echo "Removing volumes. This is every world on the server."
 volumes=" ${VOLUMES.join(' ')} "
-for v in $(docker volume ls -q --filter label=com.docker.compose.project=quickstart-home 2>/dev/null); do
+for v in $(docker volume ls -q --filter label=com.docker.compose.project=minecraft-panel 2>/dev/null); do
   case "$volumes" in *" $v "*) ;; *) volumes="$volumes$v " ;; esac
 done
 for v in $volumes; do
@@ -542,7 +542,7 @@ echo "will not delete it while it runs. Once this has finished: docker rmi ${TEA
 echo "Removing the control panel itself. This is where the log stops."
 sleep 2
 docker rm -f ${PANEL_CONTAINER} >/dev/null 2>&1 || keep "container ${PANEL_CONTAINER}"
-for i in $(docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep '^quickstart-home/manager'); do
+for i in $(docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep '^minecraft-panel/manager'); do
   docker rmi -f "$i" >/dev/null 2>&1 || keep "image $i"
 done
 
@@ -563,7 +563,7 @@ if [ -f ${target}/docker-compose.yml ] || [ -f ${target}/.env ]; then
   rm -rf ${target}
   if [ -e ${target} ]; then keep ${sq(STACK_HOST)}; else echo "Removed "${HOST_Q}; fi
 else
-  echo ${HOST_Q}" does not look like a Quick Start Home install, so leaving it alone."
+  echo ${HOST_Q}" does not look like a Minecraft Panel install, so leaving it alone."
 fi
 if [ -z "$left" ]; then
   echo "Done. Docker itself was left installed, and so is ${TEARDOWN_IMAGE} until you remove it."
@@ -574,10 +574,10 @@ fi
 `;
 
     // Deliberately not the panel's image: this has to delete every
-    // quickstart-home image including the one the panel runs from, and Docker
+    // minecraft-panel image including the one the panel runs from, and Docker
     // will not remove an image that a running container is using.
     const container = await detach({
-        name: 'quickstart-home-teardown',
+        name: 'minecraft-panel-teardown',
         image: TEARDOWN_IMAGE,
         script,
         mounts: [`${parent}:/host`],

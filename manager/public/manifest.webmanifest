@@ -1,7 +1,7 @@
 {
-  "name": "Quick Start Home",
-  "short_name": "Home",
-  "description": "Control panel for this home server.",
+  "name": "Minecraft Panel",
+  "short_name": "Minecraft",
+  "description": "Control panel for this Minecraft server.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
