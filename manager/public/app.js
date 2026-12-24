@@ -4499,3 +4499,14 @@ $('restore-list').addEventListener('click', async (event) => {
         loadRestore().catch(() => {});
     }
 });
+
+// "Max" beside the distance boxes: the highest a server accepts.
+document.addEventListener('click', (event) => {
+    const button = event.target.closest?.('[data-max-for]');
+    if (!button) return;
+    event.preventDefault();
+    const box = $(button.dataset.maxFor);
+    box.value = box.max;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+});

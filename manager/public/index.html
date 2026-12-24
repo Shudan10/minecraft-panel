@@ -475,12 +475,14 @@
           </article>
           <article class="card">
             <h3>World</h3>
-            <label class="inline">View distance <input type="number" id="mc-view-distance" min="3" max="32"></label>
-            <label class="inline">Simulation distance <input type="number" id="mc-sim-distance" min="3" max="32"></label>
+            <label class="inline">View distance <input type="number" id="mc-view-distance" min="3" max="32"><button type="button" class="ghost mini" data-max-for="mc-view-distance" title="Set to 32, the most a server allows">Max</button></label>
+            <label class="inline">Simulation distance <input type="number" id="mc-sim-distance" min="3" max="32"><button type="button" class="ghost mini" data-max-for="mc-sim-distance" title="Set to 32, the most a server allows">Max</button></label>
             <label class="inline">Spawn protection <input type="number" id="mc-spawn-protection" min="0" max="256"></label>
             <p class="hint">
-              Distances are in chunks of 16 blocks. Lower is lighter on this
-              machine. Spawn protection is how far around spawn only operators
+              Distances are in chunks of 16 blocks, from 3 up to 32 at most.
+              Lower is lighter on this machine: 32 needs a lot of memory and
+              processor, and each player still only sees as far as their own
+              game's render distance. Spawn protection is how far around spawn only operators
               can build, and 0 turns it off.
             </p>
             <label class="inline">Seed <input id="mc-seed" autocomplete="off" placeholder="random"></label>
