@@ -264,6 +264,56 @@
             so strangers who scan for Minecraft servers cannot just walk in.
           </p>
         </article>
+
+        <article class="card span2" id="mc-domain-card">
+          <h3>Your own address <span id="mc-domain-tag" class="tag">off</span></h3>
+          <p class="muted">
+            Give friends a name like <code>mc.yourdomain.com</code> instead of
+            numbers. The panel points it at your home through Cloudflare and
+            moves it when your home's address changes. The port forwarding
+            above is still what lets them in.
+          </p>
+
+          <div id="mc-domain-setup" hidden>
+            <ol class="steps">
+              <li>In Cloudflare, open <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noreferrer noopener">My Profile → API Tokens ↗</a> and press <em>Create Token</em>.</li>
+              <li>Use the <em>Edit zone DNS</em> template. Add a permission: <strong>Zone → Zone → Read</strong>. Under Zone Resources pick your domain.</li>
+              <li>Create it, copy the token, and paste it here.</li>
+            </ol>
+            <div class="row">
+              <input id="mc-domain-token" type="password" autocomplete="off" spellcheck="false" placeholder="Cloudflare API token" aria-label="Cloudflare API token">
+              <button type="button" id="mc-domain-connect" class="primary">Connect</button>
+            </div>
+          </div>
+
+          <div id="mc-domain-pick" hidden>
+            <div class="row">
+              <input id="mc-domain-sub" autocomplete="off" spellcheck="false" value="mc" aria-label="Name" style="max-width: 160px">
+              <span>.</span>
+              <select id="mc-domain-zone" aria-label="Domain"></select>
+              <button type="button" id="mc-domain-save" class="primary">Point it here</button>
+            </div>
+          </div>
+
+          <div id="mc-domain-live" hidden>
+            <div class="media-row"><div class="mc-player"><strong>Java</strong><code id="mc-domain-java"></code></div></div>
+            <div class="media-row"><div class="mc-player"><strong>Bedrock</strong><code id="mc-domain-bedrock"></code></div></div>
+            <p class="muted" id="mc-domain-detail"></p>
+          </div>
+
+          <div id="mc-domain-problem" class="verdict bad" hidden></div>
+
+          <div class="row" id="mc-domain-actions" hidden>
+            <button type="button" class="ghost" id="mc-domain-check">Check now</button>
+            <button type="button" class="ghost" id="mc-domain-change">Change name</button>
+            <button type="button" class="ghost danger" id="mc-domain-disconnect">Disconnect Cloudflare</button>
+          </div>
+          <p class="hint">
+            Anyone can look up the name and see your home's public address,
+            the same one friends would type in by hand. Mullvad has to be off
+            on this machine, or the address found is Mullvad's.
+          </p>
+        </article>
       </div>
     </section>
 

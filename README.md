@@ -45,6 +45,16 @@ machine's address on your home network, its Tailscale name when the machine is
 on a tailnet (friends on your tailnet then join with no port forwarding), and,
 on request, your public address for players elsewhere.
 
+**Your own address** — with a domain on Cloudflare, the Server page can give
+the server a name like `mc.yourdomain.com`. Paste an API token (the *Edit zone
+DNS* template plus *Zone → Zone → Read*), pick the name, and the panel makes a
+DNS-only record pointing at your home's public address, checking every five
+minutes and moving it when the address changes. It is DNS, not a Cloudflare
+tunnel, because a free tunnel only carries web traffic: the router still needs
+the ports forwarded. The panel only ever changes or removes the record it made,
+and it will not point the name at a Mullvad address when the machine is on the
+VPN.
+
 **Backups** — the world and the panel's own settings, on a drive plugged into
 the machine. Both are copied as dated archives every night at 3 AM, in the
 machine's timezone, and the last few are kept (three unless changed) in

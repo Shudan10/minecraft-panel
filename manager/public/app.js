@@ -229,6 +229,7 @@ function showApp() {
     startPolling();
     loadApps();
     loadMinecraftPlayers();
+    loadMinecraftDomain();
     // Drive discovery runs a container, so this is the one load that costs
     // something. Once on sign-in is enough -- Rescan is there for the moment a
     // drive is plugged in afterwards.
@@ -293,6 +294,7 @@ function selectTab(name) {
     // This one does change by itself, but the stream pushes those changes --
     // this is the first paint.
     if (name === 'queue') loadQueue();
+    if (name === 'server') loadMinecraftDomain();
     // The player lists change by themselves -- people join and leave -- so
     // they are fetched on arrival and then kept fresh while the page is open.
     if (name === 'server' || name === 'players') loadMinecraftPlayers();
@@ -4509,4 +4511,104 @@ document.addEventListener('click', (event) => {
     box.value = box.max;
     box.dispatchEvent(new Event('input', { bubbles: true }));
     box.dispatchEvent(new Event('change', { bubbles: true }));
+});
+
+// --- own address (Cloudflare DNS) ---
+
+var mcDomain = null; // var: the Server page can ask for it before this line has run
+var mcDomainChanging = false;
+
+const ago = (iso) => {
+    if (!iso) return 'never';
+    const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;
+};
+
+async function loadMinecraftDomain() {
+    try {
+        mcDomain = await api('/api/domain');
+    } catch {
+        return;
+    }
+    renderMinecraftDomain();
+}
+
+function renderMinecraftDomain() {
+    const d = mcDomain;
+    if (!d) return;
+    const cfg = appsState?.config?.minecraft ?? {};
+    const named = d.connected && d.hostname && !mcDomainChanging;
+    $('mc-domain-tag').textContent = named ? 'on' : d.connected ? 'connected' : 'off';
+    $('mc-domain-setup').hidden = d.connected;
+    $('mc-domain-pick').hidden = !d.connected || named;
+    $('mc-domain-live').hidden = !named;
+    $('mc-domain-actions').hidden = !d.connected;
+    $('mc-domain-check').hidden = !named;
+    $('mc-domain-change').hidden = !named;
+    $('mc-domain-problem').hidden = !d.problem;
+    $('mc-domain-problem').textContent = d.problem ?? '';
+
+    if (d.connected) {
+        const zone = $('mc-domain-zone');
+        const current = zone.value || d.zoneId;
+        zone.innerHTML = d.zones.map((z) => `<option value="${escapeHtml(z.id)}">${escapeHtml(z.name)}</option>`).join('');
+        if (current && d.zones.some((z) => z.id === current)) zone.value = current;
+    }
+    if (named) {
+        const jp = Number(cfg.javaPort ?? 25565);
+        $('mc-domain-java').textContent = jp === 25565 ? d.hostname : `${d.hostname}:${jp}`;
+        $('mc-domain-bedrock').textContent = `${d.hostname}  port ${cfg.bedrockPort ?? 19132}`;
+        $('mc-domain-detail').textContent = `Points at ${d.ip ?? '?'}. Checked ${ago(d.checkedAt)}, every 5 minutes.`;
+    }
+}
+
+async function mcDomainDo(buttonId, path, body, done) {
+    const button = $(buttonId);
+    button.disabled = true;
+    try {
+        mcDomain = await api(path, { method: 'POST', body: body ?? {} });
+        if (done) toast(done);
+        return true;
+    } catch (e) {
+        toast(e.message, 'bad');
+        return false;
+    } finally {
+        button.disabled = false;
+        renderMinecraftDomain();
+    }
+}
+
+$('mc-domain-connect').addEventListener('click', async () => {
+    const token = $('mc-domain-token').value.trim();
+    if (!token) return toast('Paste the token first.', 'bad');
+    if (await mcDomainDo('mc-domain-connect', '/api/domain/connect', { token }, 'Connected to Cloudflare.')) {
+        $('mc-domain-token').value = '';
+    }
+});
+$('mc-domain-save').addEventListener('click', async () => {
+    const body = { zoneId: $('mc-domain-zone').value, subdomain: $('mc-domain-sub').value };
+    mcDomainChanging = false;
+    if (!(await mcDomainDo('mc-domain-save', '/api/domain/name', body, 'The name points here now.')) && mcDomain?.hostname) {
+        mcDomainChanging = true;
+        renderMinecraftDomain();
+    }
+});
+$('mc-domain-check').addEventListener('click', () => mcDomainDo('mc-domain-check', '/api/domain/check', {}, 'Checked.'));
+$('mc-domain-change').addEventListener('click', () => {
+    mcDomainChanging = true;
+    if (mcDomain?.hostname) $('mc-domain-sub').value = mcDomain.hostname.split('.')[0];
+    renderMinecraftDomain();
+});
+$('mc-domain-disconnect').addEventListener('click', async () => {
+    const sure = await askConfirm({
+        title: 'Disconnect Cloudflare?',
+        body: mcDomain?.hostname
+            ? `This deletes the ${mcDomain.hostname} record the panel made in Cloudflare, and forgets the token. Friends using that name can no longer join with it. Nothing else in Cloudflare is touched.`
+            : 'The panel forgets the token. Nothing in Cloudflare is touched.',
+        confirmLabel: 'Disconnect',
+        danger: true,
+    });
+    if (!sure) return;
+    mcDomainChanging = false;
+    mcDomainDo('mc-domain-disconnect', '/api/domain/disconnect', {}, 'Disconnected.');
 });

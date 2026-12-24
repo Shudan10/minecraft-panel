@@ -17,6 +17,7 @@ import * as selfservice from './lib/selfservice.js';
 import * as lifecycle from './lib/lifecycle.js';
 import * as minecraft from './lib/minecraft.js';
 import * as updates from './lib/updates.js';
+import * as domain from './lib/domain.js';
 import { jobs, requestContext } from './lib/jobs.js';
 import {
     authConfigured,
@@ -1039,6 +1040,28 @@ route('GET', /^\/api\/apps\/minecraft\/public-address$/, async (req, res) => {
     }
 });
 
+// ---------------------------------------------------------- own address --
+
+/*
+ * A name like mc.example.com kept pointing at this home, through Cloudflare
+ * DNS. lib/domain.js says why it is DNS and not a tunnel.
+ */
+const domainRoute = (method, name, fn) =>
+    route(method, new RegExp(`^/api/domain${name}$`), async (req, res) => {
+        try {
+            const body = method === 'POST' ? await readBody(req) : {};
+            sendJson(res, 200, await fn(body));
+        } catch (err) {
+            fail(res, err.status ?? 500, err.message);
+        }
+    });
+domainRoute('GET', '', () => domain.status());
+domainRoute('POST', '/connect', (b) => domain.connect(b.token));
+domainRoute('POST', '/name', (b) => domain.setName({ zoneId: b.zoneId, subdomain: b.subdomain }));
+domainRoute('POST', '/check', () => domain.refresh());
+domainRoute('POST', '/remove', () => domain.removeName());
+domainRoute('POST', '/disconnect', () => domain.disconnect());
+
 // -------------------------------------------------------- admin password --
 
 /**
@@ -1498,6 +1521,7 @@ async function bootstrap() {
     snapshots.schedule(() => enqueueSnapshots({ kind: 'nightly' }), log);
 
     updates.start(log);
+    domain.startWatcher(log);
 }
 
 bootstrap()
