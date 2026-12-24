@@ -1855,6 +1855,13 @@ function renderMinecraftJoin() {
 $('mc-public-ip').addEventListener('click', async () => {
     const button = $('mc-public-ip');
     const out = $('mc-public-ip-value');
+    // A second click hides it again, for a screen someone else can see.
+    if (!out.hidden) {
+        out.hidden = true;
+        out.textContent = '';
+        button.textContent = 'Show my public address';
+        return;
+    }
     button.disabled = true;
     try {
         const { address } = await api('/api/apps/minecraft/public-address');
@@ -1863,6 +1870,7 @@ $('mc-public-ip').addEventListener('click', async () => {
         out.textContent = address
             ? `Java ${Number(cfg.javaPort) === 25565 ? address : `${address}:${cfg.javaPort}`} · Bedrock ${address} port ${cfg.bedrockPort}`
             : 'Unknown';
+        button.textContent = 'Hide my public address';
     } catch (e) {
         toast(e.message, 'bad');
     } finally {
