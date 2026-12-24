@@ -761,3 +761,40 @@ say "First lines from the control panel"
 sleep 3
 $DOCKER_SUDO docker logs --tail 25 minecraft-panel-manager 2>&1 || true
 printf '\n%sFollow along with:%s docker logs -f minecraft-panel-manager\n\n' "$DIM" "$R"
+
+# ------------------------------------------------------------ open the panel --
+
+# The last thing on screen: press Enter and the panel opens in the browser.
+# Skipped with --yes, with no terminal to ask on, and on a machine with no
+# screen (an install over ssh), where there is no browser to open.
+open_panel() {
+    local url="http://localhost:${GUI_PORT}"
+    [ "$ASSUME_YES" = "1" ] && return 0
+    have_tty || return 0
+    if [ "$PLATFORM" = "linux" ]; then
+        [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || return 0
+        command -v xdg-open >/dev/null 2>&1 || return 0
+    fi
+
+    printf '%sPress Enter to open the panel in your browser%s %s(Ctrl+C to skip)%s ' "$B" "$R" "$DIM" "$R" > /dev/tty
+    local reply; read -r reply < /dev/tty || return 0
+
+    # The container is up but the panel inside may still be starting.
+    local i
+    for i in $(seq 1 30); do
+        curl -fsS -o /dev/null "$url/" 2>/dev/null && break
+        sleep 1
+    done
+
+    if [ "$PLATFORM" = "macos" ]; then
+        open "$url" >/dev/null 2>&1 || true
+    elif [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
+        # Run with sudo: open it as the person at the screen, not as root.
+        setsid sudo -u "$SUDO_USER" xdg-open "$url" >/dev/null 2>&1 < /dev/null &
+    else
+        # Detached, so a browser that stays attached outlives this script.
+        setsid xdg-open "$url" >/dev/null 2>&1 < /dev/null &
+    fi
+    printf '%sOpening%s %s\n\n' "$GRN" "$R" "$url"
+}
+open_panel
