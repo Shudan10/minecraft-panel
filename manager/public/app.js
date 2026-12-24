@@ -1946,7 +1946,9 @@ function renderMinecraftPlayers() {
             : p.online
                   .map((player) =>
                       mcRow(player, opped.has(mcKey(player)) ? 'operator' : '', [
-                          p.whitelistOn && !allowed.has(mcKey(player)) ? mcButton(player, 'allow', 'Add to list') : '',
+                          // Shown with the list off too, so it can be filled from whoever is
+                          // already playing before it is switched on.
+                          !allowed.has(mcKey(player)) ? mcButton(player, 'allow', 'Add to allow list') : '',
                           opped.has(mcKey(player)) ? mcButton(player, 'deop', 'Remove operator') : mcButton(player, 'op', 'Make operator'),
                           mcButton(player, 'kick', 'Kick'),
                           mcButton(player, 'ban', 'Ban', 'danger'),
