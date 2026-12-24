@@ -364,9 +364,10 @@
           <p class="muted">A world folder or archive already on this computer, including on a plugged-in drive. It is copied, and the original is left alone.</p>
           <input id="mc-world-path" autocomplete="off" spellcheck="false" placeholder="/home/you/.minecraft/saves/My World" aria-label="Path to a world">
           <div class="row">
+            <button type="button" id="mc-world-browse">Browse…</button>
             <button type="button" id="mc-world-add" class="primary">Add world</button>
           </div>
-          <p class="hint">The path as this machine sees it, not as another computer sees it over the network.</p>
+          <p class="hint">Browse to pick it, or type the path as this machine sees it, not as another computer sees it over the network.</p>
         </article>
 
         <article class="card span2">
@@ -935,6 +936,28 @@
       <button value="ok" class="primary" id="confirm-ok">OK</button>
     </menu>
   </form>
+</dialog>
+
+<!-- --------------------------------------------------------- folder picker -->
+<!-- The folders of the machine the panel runs on, listed by the panel. The
+     browser's own picker shows the files of whichever device is reading the
+     page, and never says where a file is. -->
+<dialog id="browse-dialog" class="wide" aria-labelledby="browse-title">
+  <div class="dialog-head">
+    <h3 id="browse-title">Choose a world</h3>
+    <button type="button" class="dialog-close" id="browse-close" aria-label="Close">&times;</button>
+  </div>
+  <div class="browse-places" id="browse-places"></div>
+  <div class="browse-bar">
+    <button type="button" id="browse-up" aria-label="Up one folder">↑ Up</button>
+    <code id="browse-path"></code>
+  </div>
+  <div class="browse-list" id="browse-list"></div>
+  <p class="hint">Worlds are marked. Click one to choose it, or open folders to find it.</p>
+  <menu class="confirm-actions">
+    <button type="button" class="ghost" id="browse-cancel">Cancel</button>
+    <button type="button" class="primary" id="browse-choose" disabled>Choose this folder</button>
+  </menu>
 </dialog>
 
 <!-- Installing, starting, stopping and uninstalling all take over the screen

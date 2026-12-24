@@ -734,6 +734,97 @@ export function checkImportPath(raw) {
     return value;
 }
 
+/*
+ * The folder browser behind "Add from this machine".
+ *
+ * A browser's own file picker cannot help here: it hands the page a file's
+ * contents, never where it is, and the import needs the path as this machine
+ * sees it. So the panel lists folders itself. This container cannot see the
+ * machine's files, so each listing is a throwaway container with just the one
+ * folder mounted, read-only, and no network.
+ *
+ * Symbolic links are left out: one pointing at an absolute path would be
+ * followed inside the throwaway container, not on this machine, and say
+ * something untrue.
+ */
+const BROWSE_SCRIPT = String.raw`
+cd /in || exit 2
+[ -f level.dat ] && printf 'self\tw\n'
+for e in * .[!.]* ..?*; do
+    [ -L "$e" ] && continue
+    [ -e "$e" ] || continue
+    if [ -d "$e" ]; then
+        if [ -f "$e/level.dat" ]; then t=w; else t=d; fi
+    else
+        case "$e" in *.zip|*.tar.gz|*.tgz) t=a ;; *) continue ;; esac
+    fi
+    printf '%s\t%s\n' "$t" "$e"
+done | head -n 3000
+`;
+
+/** The home folder of whoever installed the panel: the stack lives in it. */
+export function hostHome() {
+    const dir = path.posix.dirname(hostPath());
+    return dir === '/' ? '/' : dir;
+}
+
+export async function browseFolder(raw) {
+    let dir = String(raw ?? '').trim() || hostHome();
+    dir = dir.replace(/(.)\/+$/, '$1');
+    if (!dir.startsWith('/')) throw userError('Give the full path, starting with a /.');
+    if (/[\0-\x1f,]/.test(dir) || dir.split('/').includes('..')) throw userError('That path contains a character this cannot use, such as a comma.');
+
+    let out;
+    try {
+        out = await docker(
+            [
+                'run', '--rm', '--network', 'none',
+                '--mount', `type=bind,source=${dir},target=/in,readonly`,
+                IMPORT_HELPER, 'sh', '-c', BROWSE_SCRIPT,
+            ],
+            { timeoutMs: 30_000 },
+        );
+    } catch (err) {
+        if (/bind source path does not exist|not a directory/i.test(`${err.message} ${err.stderr ?? ''}`)) {
+            throw userError('That folder does not exist on this machine.', 404);
+        }
+        if (err.code === 2) throw userError('That folder cannot be opened.', 403);
+        throw err;
+    }
+
+    let isWorld = false;
+    const entries = [];
+    for (const line of out.stdout.split('\n')) {
+        const tab = line.indexOf('\t');
+        if (tab < 0) continue;
+        const [a, b] = [line.slice(0, tab), line.slice(tab + 1)];
+        if (a === 'self') { isWorld = true; continue; }
+        if (!['w', 'd', 'a'].includes(a) || !b) continue;
+        entries.push({ name: b, kind: { w: 'world', d: 'folder', a: 'archive' }[a] });
+    }
+    // Worlds first, then folders, then archives; hidden ones after the rest.
+    const rank = { world: 0, folder: 1, archive: 2 };
+    entries.sort((x, y) =>
+        (x.name.startsWith('.') - y.name.startsWith('.'))
+        || (rank[x.kind] - rank[y.kind])
+        || x.name.localeCompare(y.name, undefined, { numeric: true, sensitivity: 'base' }));
+
+    const home = hostHome();
+    const user = path.posix.basename(home);
+    return {
+        path: dir,
+        parent: dir === '/' ? null : path.posix.dirname(dir),
+        isWorld,
+        entries,
+        places: [
+            { label: 'Home', path: home },
+            { label: 'Minecraft saves', path: path.posix.join(home, '.minecraft/saves') },
+            { label: 'Drives', path: home.startsWith('/Users/') ? '/Volumes' : `/media/${user}` },
+            { label: 'Whole machine', path: '/' },
+        ],
+    };
+}
+
 // ---------------------------------------------------------------- consoles ---
 
 /*

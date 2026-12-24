@@ -2381,6 +2381,84 @@ $('mc-world-upload').addEventListener('click', async () => {
     worldAddResult(result);
 });
 
+// --- folder picker for "Add from this machine" ---
+
+const browse = { path: '', busy: false };
+
+async function browseTo(path) {
+    if (browse.busy) return;
+    browse.busy = true;
+    const list = $('browse-list');
+    list.innerHTML = '<p class="muted">Loading…</p>';
+    const q = path ? `?path=${encodeURIComponent(path)}` : '';
+    const r = await api(`/api/apps/minecraft/browse${q}`).catch((err) => ({ ok: false, error: err.message }));
+    browse.busy = false;
+    const data = r.data ?? r;
+    if (r.ok === false || !data.entries) {
+        list.innerHTML = '';
+        const p = document.createElement('p');
+        p.className = 'muted';
+        p.textContent = r.error ?? data.error ?? 'That folder could not be listed.';
+        list.append(p);
+        return;
+    }
+    browse.path = data.path;
+    $('browse-path').textContent = data.path;
+    $('browse-up').disabled = !data.parent;
+    $('browse-up').onclick = () => data.parent && browseTo(data.parent);
+    $('browse-choose').disabled = !data.isWorld;
+    $('browse-choose').textContent = data.isWorld ? 'Choose this world' : 'Choose this folder';
+
+    const places = $('browse-places');
+    places.innerHTML = '';
+    for (const place of data.places ?? []) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'browse-place';
+        b.textContent = place.label;
+        b.onclick = () => browseTo(place.path);
+        places.append(b);
+    }
+
+    list.innerHTML = '';
+    if (!data.entries.length) {
+        list.innerHTML = '<p class="muted">Nothing in here: no folders, worlds or world archives.</p>';
+    }
+    for (const entry of data.entries) {
+        const full = data.path === '/' ? `/${entry.name}` : `${data.path}/${entry.name}`;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `browse-entry browse-${entry.kind}`;
+        const icon = { world: '🌍', folder: '📁', archive: '📦' }[entry.kind];
+        const name = document.createElement('span');
+        name.textContent = entry.name;
+        b.append(icon + ' ', name);
+        if (entry.kind !== 'folder') {
+            const tag = document.createElement('span');
+            tag.className = 'browse-tag';
+            tag.textContent = entry.kind === 'world' ? 'World' : 'Archive';
+            b.append(tag);
+        }
+        b.onclick = () => (entry.kind === 'folder' ? browseTo(full) : pickBrowsed(full));
+        list.append(b);
+    }
+}
+
+function pickBrowsed(path) {
+    $('mc-world-path').value = path;
+    $('browse-dialog').close();
+    $('mc-world-add').focus();
+}
+
+$('mc-world-browse').addEventListener('click', () => {
+    $('browse-dialog').showModal();
+    const typed = $('mc-world-path').value.trim();
+    browseTo(typed.startsWith('/') ? typed : browse.path);
+});
+$('browse-choose').addEventListener('click', () => browse.path && pickBrowsed(browse.path));
+$('browse-cancel').addEventListener('click', () => $('browse-dialog').close());
+$('browse-close').addEventListener('click', () => $('browse-dialog').close());
+
 $('mc-world-add').addEventListener('click', async () => {
     const box = $('mc-world-path');
     const path = box.value.trim();

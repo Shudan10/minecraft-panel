@@ -973,6 +973,15 @@ route('POST', /^\/api\/apps\/minecraft\/worlds\/upload$/, async (req, res, match
     sendJson(res, 202, { ok: true, jobId: job.id });
 });
 
+// Lists one folder on this machine, for the Browse button. Read-only.
+route('GET', /^\/api\/apps\/minecraft\/browse$/, async (req, res, match, url) => {
+    try {
+        sendJson(res, 200, await minecraft.browseFolder(url.searchParams.get('path')));
+    } catch (err) {
+        fail(res, err.status ?? 500, err.message);
+    }
+});
+
 route('POST', /^\/api\/apps\/minecraft\/worlds\/import$/, async (req, res) => {
     const body = await readBody(req);
     let source;
