@@ -1455,13 +1455,9 @@ const dirtyForms = new Set();
 const formFields = (name) =>
     ({
         minecraft: [...Object.values(MC_CHECKS), ...Object.values(MC_FIELDS)],
-        backup: [
-            'backup-destination', 'snap-enabled', 'snap-keep',
-            ...['minecraft', 'panel'].map((k) => `snap-svc-${k}`),
-        ],
     })[name] ?? [];
 
-const FORM_NAMES = ['minecraft', 'backup'];
+const FORM_NAMES = ['minecraft'];
 
 function setFormDirty(name, dirty) {
     if (dirty) dirtyForms.add(name);
@@ -4389,9 +4385,20 @@ let backupDrives = [];
 let backupConfig = null;
 let snapState = null;
 
-function renderBackupDrives(selected) {
-    const sel = $('backup-destination');
+/** Every drive picker on the page: Back up now's, the nightly one and Restore's. */
+function renderBackupDrives() {
+    const c = backupConfig ?? {};
+    // A picker keeps what is picked in it now; the first time, the saved drive.
+    const want = (id, saved) => $(id).dataset.filled ? $(id).value : saved;
+    fillDriveSelect('backup-manual-dest', want('backup-manual-dest', c.manualDestination || c.destination));
+    fillDriveSelect('backup-destination', want('backup-destination', c.destination));
+    fillDriveSelect('restore-from', want('restore-from', c.destination || c.manualDestination));
+}
+
+function fillDriveSelect(id, selected) {
+    const sel = $(id);
     if (!sel) return;
+    sel.dataset.filled = '1';
     if (!backupDrives.length) {
         sel.innerHTML = '<option value="">No drives found</option>';
     } else {
@@ -4440,15 +4447,13 @@ function snapLastLine(s) {
     return `<div class="ok-text"><strong>✓ Backed up</strong> ${escapeHtml(whenAgo(last.at))}${size}${logLink(last.log)}</div>`;
 }
 
-function renderSnapshots(keepEdits) {
+function renderSnapshots() {
     const box = $('snap-services');
     if (!snapState || !box) return;
     const c = snapState.config;
-    if (!keepEdits) {
-        $('snap-enabled').checked = Boolean(c.enabled);
-        $('snap-keep').value = c.keep ?? 3;
-    }
-    const checked = (s) => (keepEdits && $(`snap-svc-${s.key}`) ? $(`snap-svc-${s.key}`).checked : s.included);
+    if (!isHeld('snap-enabled')) $('snap-enabled').checked = Boolean(c.enabled);
+    if (document.activeElement !== $('snap-keep')) $('snap-keep').value = c.keep ?? 3;
+    const checked = (s) => s.included;
     const row = (s) => `
         <div class="snap-row${s.present ? '' : ' absent'}">
           <label class="check">
@@ -4472,7 +4477,7 @@ function renderSnapshots(keepEdits) {
     }
     const next = $('snap-next');
     if (!snapState.nextRunAt) {
-        next.textContent = c.enabled ? 'Choose a drive above and save, and the nightly copies start.' : 'Nightly copies are off. Back up now still works.';
+        next.textContent = c.enabled ? 'Pick a drive above, and the nightly copies start.' : 'Off.';
     } else {
         const at = new Date(snapState.nextRunAt);
         next.textContent = `Next copy: ${at.toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })} (${c.timezone}).`;
@@ -4487,31 +4492,90 @@ async function loadBackup() {
     } catch {
         return;
     }
-    const c = r.config ?? {};
-    backupConfig = c;
+    backupConfig = r.config ?? {};
     backupDrives = r.drives ?? [];
     snapState = snaps;
-    // The drive list is always redrawn -- a drive may have been plugged in --
-    // but while the form has unsaved edits it keeps the drive picked in it,
-    // and the boxes keep what was typed. See dirtyForms.
-    const editing = isDirty('backup');
-    if (editing) {
-        renderBackupDrives($('backup-destination').value || c.destination);
-    } else {
-        renderBackupDrives(c.destination);
-    }
-    renderSnapshots(editing);
+    // Redrawn every time: a drive may have been plugged in.
+    renderBackupDrives();
+    renderSnapshots();
 }
 
-$('backup-rescan').addEventListener('click', async () => {
-    const button = $('backup-rescan');
-    button.disabled = true;
+for (const button of document.querySelectorAll('.backup-rescan')) {
+    button.addEventListener('click', async () => {
+        button.disabled = true;
+        try {
+            await loadBackup();
+            toast(backupDrives.length ? `Found ${backupDrives.length} drive(s).` : 'No drives found.');
+        } finally {
+            button.disabled = false;
+        }
+    });
+}
+
+const showErr = (id, message) => {
+    $(id).hidden = !message;
+    $(id).textContent = message ?? '';
+};
+
+// --- every night at 3 AM: the drive and the switch, each saved as it changes ---
+
+$('backup-destination').addEventListener('change', async () => {
+    showErr('backup-nightly-error', null);
+    const destination = $('backup-destination').value;
     try {
+        if (!destination && $('snap-enabled').checked) throw new Error('Switch the nightly backup off first, or pick another drive.');
+        await api('/api/backup', { method: 'PUT', body: { destination } });
+        if (destination) toast('Nightly backups go to this drive now.');
         await loadBackup();
-        toast(backupDrives.length ? `Found ${backupDrives.length} drive(s).` : 'No drives found.');
-    } finally {
-        button.disabled = false;
+    } catch (e) {
+        showErr('backup-nightly-error', e.message);
+        $('backup-destination').value = backupConfig?.destination ?? '';
     }
+});
+
+$('snap-enabled').addEventListener('change', async () => {
+    showErr('backup-nightly-error', null);
+    const box = $('snap-enabled');
+    const enabled = box.checked;
+    holdControl('snap-enabled');
+    try {
+        if (enabled) {
+            const destination = $('backup-destination').value;
+            if (!destination) throw new Error('Pick the drive to back up to first.');
+            await api('/api/backup', { method: 'PUT', body: { destination } });
+        }
+        await api('/api/snapshots', { method: 'PUT', body: { enabled } });
+        toast(enabled ? 'Nightly backups on, at 3 AM.' : 'Nightly backups off.');
+    } catch (e) {
+        box.checked = !enabled;
+        showErr('backup-nightly-error', e.message);
+    } finally {
+        releaseControl('snap-enabled');
+        loadBackup().catch(() => {});
+    }
+});
+
+// --- back up now: its drive is remembered, and used by each Back up now below ---
+
+$('backup-manual-dest').addEventListener('change', () => {
+    showErr('backup-manual-error', null);
+    if ($('backup-manual-dest').value) api('/api/backup', { method: 'PUT', body: { manualDestination: $('backup-manual-dest').value } }).catch(() => {});
+});
+
+// --- what is backed up, and how many copies are kept ---
+
+$('snap-services').addEventListener('change', async (event) => {
+    const box = event.target.closest('input[id^="snap-svc-"]');
+    if (!box) return;
+    showErr('backup-error', null);
+    const key = box.id.replace('snap-svc-', '');
+    try {
+        await api('/api/snapshots', { method: 'PUT', body: { services: { [key]: box.checked } } });
+    } catch (e) {
+        box.checked = !box.checked;
+        showErr('backup-error', e.message);
+    }
+    loadBackup().catch(() => {});
 });
 
 /**
@@ -4537,48 +4601,44 @@ async function copiesBeyond(keep) {
     return count ? { lines, count, bytes } : null;
 }
 
-$('backup-save').addEventListener('click', async () => {
-    const err = $('backup-error');
-    err.hidden = true;
+$('snap-keep').addEventListener('change', async () => {
+    showErr('backup-error', null);
     const keep = Number($('snap-keep').value);
+    const was = snapState?.config?.keep ?? 3;
+    if (!Number.isInteger(keep) || keep < 1 || keep > 30) {
+        showErr('backup-error', 'Keep between 1 and 30 copies of each.');
+        $('snap-keep').value = was;
+        return;
+    }
+    if (keep === was) return;
+    // Fewer than before: say what that removes from the nightly drive, and ask.
     let removing = null;
-    if (Number.isInteger(keep) && keep < (snapState?.config?.keep ?? 3)) {
+    if (keep < was && backupConfig?.destination) {
         try {
             removing = await copiesBeyond(keep);
         } catch (e) {
-            err.hidden = false;
-            err.textContent = e.message;
+            showErr('backup-error', e.message);
+            $('snap-keep').value = was;
             return;
         }
         if (removing) {
             const ok = await askConfirm({
                 title: `Remove ${removing.count} backup cop${removing.count === 1 ? 'y' : 'ies'} (${humanBytes(removing.bytes)}) from the drive?`,
                 body:
-                    `${keep === 0 ? 'Keeping none removes every copy on the drive' : `Keeping the last ${keep} removes the older ones`}:\n\n${removing.lines.join('\n')}\n\n` +
-                    'They cannot be restored from afterwards.',
-                confirmLabel: 'Remove and save',
+                    `Keeping the last ${keep} removes the older ones from ${backupConfig.destination}/Minecraft Panel backups:\n\n${removing.lines.join('\n')}\n\n` +
+                    'They cannot be restored from afterwards. Nothing else on the drive is touched.',
+                confirmLabel: 'Remove them',
                 danger: true,
             });
-            if (!ok) return;
+            if (!ok) {
+                $('snap-keep').value = was;
+                return;
+            }
         }
     }
-    const services = {};
-    for (const s of snapState?.services ?? []) {
-        const box = $(`snap-svc-${s.key}`);
-        if (box && s.present) services[s.key] = box.checked;
-    }
     try {
-        // The drive first: the nightly copies need one to be switched on.
-        await api('/api/backup', {
-            method: 'PUT',
-            body: { destination: $('backup-destination').value },
-        });
-        await api('/api/snapshots', {
-            method: 'PUT',
-            body: { enabled: $('snap-enabled').checked, keep, services },
-        });
-        setFormDirty('backup', false);
-        kResult('backup-result', 'Saved.', false);
+        await api('/api/snapshots', { method: 'PUT', body: { keep } });
+        toast(`Keeping the last ${keep} cop${keep === 1 ? 'y' : 'ies'} of each.`);
         await loadBackup();
         if (removing) {
             const job = await runAction({
@@ -4590,23 +4650,26 @@ $('backup-save').addEventListener('click', async () => {
             if (job) loadBackup().catch(() => {});
         }
     } catch (e) {
-        err.hidden = false;
-        err.textContent = e.message;
+        showErr('backup-error', e.message);
+        $('snap-keep').value = was;
     }
 });
 
 /** Backs up one thing, or every one that is ticked when `service` is null. */
 async function runSnapshots(service) {
-    if (isDirty('backup')) {
-        toast('Save or discard your changes first.', 'bad');
+    showErr('backup-manual-error', null);
+    const destination = $('backup-manual-dest').value;
+    if (!destination) {
+        showErr('backup-manual-error', 'Pick the drive to back up to first.');
+        $('backup-manual-dest').scrollIntoView({ block: 'center', behavior: 'smooth' });
         return;
     }
     const label = service ? snapState?.services.find((s) => s.key === service)?.label : null;
     const pending = runAction({
         key: 'snapshots',
         title: label ? `Backing up ${label}` : 'Backing up',
-        note: 'Copying to the drive. This runs in the manager, so closing this page does not stop it.',
-        request: () => api('/api/snapshots/run', { method: 'POST', body: service ? { service } : {} }),
+        note: `Copying to ${destination}. This runs in the manager, so closing this page does not stop it.`,
+        request: () => api('/api/snapshots/run', { method: 'POST', body: { destination, ...(service ? { service } : {}) } }),
     });
     if (pendingAction) {
         // One "> " line per thing copied.
@@ -4645,8 +4708,9 @@ async function loadRestore() {
     box.innerHTML = '<p class="muted">Reading the drive…</p>';
     if (!snapState) await loadBackup();
     let r;
+    const from = $('restore-from').value;
     try {
-        r = await api('/api/snapshots/copies');
+        r = from ? await api(`/api/snapshots/copies?drive=${encodeURIComponent(from)}`) : { copies: {}, error: 'Pick the drive the backups are on.' };
     } catch (e) {
         r = { copies: {}, error: e.message };
     }
@@ -4683,6 +4747,7 @@ async function loadRestore() {
 }
 
 $('restore-refresh').addEventListener('click', () => loadRestore());
+$('restore-from').addEventListener('change', () => loadRestore());
 $('backups-restore-tab').addEventListener('click', () => loadRestore());
 
 $('restore-list').addEventListener('click', async (event) => {
@@ -4709,7 +4774,7 @@ $('restore-list').addEventListener('click', async (event) => {
         title: `Restoring ${s?.label ?? key}`,
         note: 'This runs in the manager, so closing this page does not stop it. It cannot be cancelled once started: stopped half way, it would be left part restored.',
         cancellable: false,
-        request: () => api('/api/snapshots/restore', { method: 'POST', body: { id, saveFirst } }),
+        request: () => api('/api/snapshots/restore', { method: 'POST', body: { id, saveFirst, destination: $('restore-from').value } }),
     });
     if (job) {
         loadBackup().catch(() => {});

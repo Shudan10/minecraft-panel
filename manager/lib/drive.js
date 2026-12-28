@@ -18,7 +18,10 @@ export const IMAGE = 'minecraft-panel/manager:1';
 const SEARCH_ROOTS = ['/media', '/run/media', '/mnt'];
 
 export const DEFAULT_BACKUP_CONFIG = {
+    // The drive the nightly copies go to.
     destination: '',
+    // The drive Back up now was last pointed at, offered again next time.
+    manualDestination: '',
 };
 
 /**
@@ -42,7 +45,8 @@ export function briefError(err) {
 export function loadBackupConfig() {
     const cfg = loadManagerConfig();
     const saved = { ...(cfg.backup ?? {}) };
-    return { ...DEFAULT_BACKUP_CONFIG, destination: typeof saved.destination === 'string' ? saved.destination : '' };
+    const str = (v) => (typeof v === 'string' ? v : '');
+    return { ...DEFAULT_BACKUP_CONFIG, destination: str(saved.destination), manualDestination: str(saved.manualDestination) };
 }
 
 export function saveBackupConfig(next) {
@@ -113,19 +117,29 @@ export async function listDestinations() {
     }
 }
 
-export function validateBackupConfig(input) {
-    const errors = [];
-    const out = { destination: '' };
-
+/** A drive path as given, checked; '' for none. Pushes what is wrong onto errors. */
+export function checkDrivePath(raw, errors) {
     // It becomes a bind mount, where a colon splits it into source and target,
     // and it is handed to scripts in throwaway containers, where quotes, $ and
     // backslashes do not belong.
-    const dest = String(input.destination ?? '').trim().replace(/\/+$/, '');
+    const dest = String(raw ?? '').trim().replace(/\/+$/, '');
     if (dest && !dest.startsWith('/')) errors.push('The destination has to be a full path starting with /.');
     else if (dest.split('/').includes('..')) errors.push('The destination contains "..", so write the real path instead.');
     else if (dest && !isSafeHostPath(dest)) {
         errors.push('The destination contains a character that cannot be used in a folder path here (quotes, colons, $, ` or backslashes, or a line break).');
-    } else out.destination = dest;
+    } else return dest;
+    return null;
+}
+
+/** Only the keys given are changed: the nightly drive and Back up now's are set apart. */
+export function validateBackupConfig(input) {
+    const errors = [];
+    const out = {};
+    for (const key of ['destination', 'manualDestination']) {
+        if (!(key in input)) continue;
+        const dest = checkDrivePath(input[key], errors);
+        if (dest !== null) out[key] = dest;
+    }
     return { cfg: out, errors };
 }
 

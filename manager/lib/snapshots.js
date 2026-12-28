@@ -268,9 +268,9 @@ function onDrive(target, script, args = [], { mounts = [], readOnly = false, int
     ];
 }
 
-async function driveTarget() {
-    const { destination } = loadBackupConfig();
-    if (!destination) throw new Error('No backup drive is chosen yet. Pick one at the top of the Backups page.');
+/** The nightly drive, or the one named (Back up now's, or the one Restore reads from). */
+async function driveTarget(destination = loadBackupConfig().destination) {
+    if (!destination) throw new Error('No backup drive is chosen yet. Pick one on the Backups page.');
     return checkDestination(destination);
 }
 
@@ -298,8 +298,8 @@ const sourceMount = (s, { readOnly }) => `${s.hostDir ?? s.volume}:/vol${readOnl
  * time, so it is the truth about what can be restored -- including copies made
  * by an earlier install of this machine.
  */
-export async function listCopies() {
-    const target = await driveTarget();
+export async function listCopies({ destination } = {}) {
+    const target = await driveTarget(destination);
     const script = [
         '[ -d "$b" ] || exit 0',
         'for d in "$b"/*/*/; do',
@@ -484,8 +484,9 @@ export async function backUp(opts = {}) {
     }
 }
 
-async function backUpEach({ kind = 'manual', only = null, onLine = () => {}, logName = null } = {}) {
-    const target = await driveTarget();
+async function backUpEach({ kind = 'manual', only = null, destination, onLine = () => {}, logName = null } = {}) {
+    const where = destination || loadBackupConfig().destination;
+    const target = await driveTarget(where);
     const cfg = loadSnapshotConfig();
     const volumes = await existingVolumes();
     // Keeping none means no dated copies at all.
@@ -531,7 +532,7 @@ async function backUpEach({ kind = 'manual', only = null, onLine = () => {}, log
         }
     }
     if (failed.length) throw new Error(`Could not back up ${failed.join(', ')}. The log says why.`);
-    onLine(`\n${copied ? `Backed up ${copied} item${copied === 1 ? '' : 's'} to ${loadBackupConfig().destination}/${ROOT}.` : 'Nothing to do: nothing is switched on to back up.'}`);
+    onLine(`\n${copied ? `Backed up ${copied} item${copied === 1 ? '' : 's'} to ${where}/${ROOT}.` : 'Nothing to do: nothing is switched on to back up.'}`);
     return { copied };
 }
 
@@ -584,13 +585,13 @@ export async function restore(opts) {
     }
 }
 
-async function restoreOne({ id, saveFirst = true, onLine = () => {}, restartPanel = async () => {} }) {
+async function restoreOne({ id, saveFirst = true, destination, onLine = () => {}, restartPanel = async () => {} }) {
     const m = ID_RE.exec(String(id ?? ''));
     const s = m && serviceFor(m[1]);
     if (!s) throw new Error('That is not a backup this panel made.');
-    const target = await driveTarget();
+    const target = await driveTarget(destination);
 
-    const copies = (await listCopies())[s.key] ?? [];
+    const copies = (await listCopies({ destination }))[s.key] ?? [];
     const copy = copies.find((c) => c.id === id);
     if (!copy) throw new Error('That copy is not on the drive any more.');
 

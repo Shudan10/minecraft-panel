@@ -60,13 +60,15 @@ and it will not point the name at a Mullvad address when the machine is on the
 VPN.
 
 **Backups** — the world and the panel's own settings, on a drive plugged into
-the machine. Both are copied as dated archives every night at 3 AM, in the
-machine's timezone, and the last few are kept (three unless changed) in
-`Minecraft Panel backups/` on the drive. The world is saved and paused while it
-is copied, so players can keep playing. Lowering the number kept lists the
-copies it would remove and asks first; at 0 no dated copies are made or kept.
-Each backup and restore keeps its whole log in `logs/backups/` in the install
-directory. The Restore tab lists what is on the drive and puts any copy back:
+the machine, two ways: **Back up now**, to the drive you pick, whenever you
+press it; and **Every night at 3 AM** (the machine's timezone), to the drive
+picked for it, once switched on. Each is a dated archive in
+`Minecraft Panel backups/` on the drive, and the last few of each are kept
+(three unless changed); older ones are removed from that folder only, and
+lowering the number lists what it would remove and asks first. The world is
+saved and paused while it is copied, so players can keep playing. Each backup
+and restore keeps its whole log in `logs/backups/` in the install directory.
+The Restore tab lists what is on the drive you pick and puts any copy back:
 it saves things as they are first, so a restore can be undone the same way,
 then stops the server, replaces its data and starts it again. The
 panel-settings copy holds the panel's password hash, so anyone with the drive
@@ -151,7 +153,7 @@ People on your network join with the address on the Server page. To let friends
 elsewhere in, forward TCP 25565 and UDP 19132 on your router to this machine,
 and turn on **Only players on this list can join** under Players before you do.
 
-Then pick a drive under **Backups**, so the nightly copies start.
+Then, under **Backups**, pick a drive and switch on **Every night at 3 AM**.
 
 ## Staying up to date
 

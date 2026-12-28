@@ -509,9 +509,12 @@ route('GET', /^\/api\/snapshots$/, async (req, res) => {
 });
 
 /** What is on the drive. Read from the drive, which takes a container. */
-route('GET', /^\/api\/snapshots\/copies$/, async (req, res) => {
+route('GET', /^\/api\/snapshots\/copies$/, async (req, res, match, url) => {
     try {
-        sendJson(res, 200, { copies: await snapshots.listCopies() });
+        const errors = [];
+        const destination = drive.checkDrivePath(url.searchParams.get('drive') ?? '', errors);
+        if (errors.length) throw new Error(errors[0]);
+        sendJson(res, 200, { copies: await snapshots.listCopies({ destination: destination || undefined }) });
     } catch (err) {
         sendJson(res, 200, { copies: {}, error: err.message });
     }
@@ -543,7 +546,13 @@ route('POST', /^\/api\/snapshots\/run$/, async (req, res) => {
     const body = (await readBody(req)) ?? {};
     const only = body.service ? String(body.service) : null;
     if (only && !snapshots.serviceFor(only)) return fail(res, 404, 'There is no such thing to back up.');
-    const job = enqueueSnapshots({ kind: 'manual', only });
+    // Back up now goes to the drive picked for it, which is remembered for next time.
+    const errors = [];
+    const destination = drive.checkDrivePath(body.destination ?? '', errors);
+    if (errors.length) return fail(res, 400, errors[0]);
+    if (!destination) return fail(res, 400, 'Pick a drive to back up to first.');
+    drive.saveBackupConfig({ manualDestination: destination });
+    const job = enqueueSnapshots({ kind: 'manual', only, destination });
     sendJson(res, 202, { ok: true, jobId: job.id });
 });
 
@@ -560,9 +569,13 @@ route('POST', /^\/api\/snapshots\/restore$/, async (req, res) => {
     const id = String(body.id ?? '');
     const service = snapshots.serviceFor(id.split('/')[0]);
     if (!service) return fail(res, 400, 'That is not a backup this panel made.');
+    const errors = [];
+    const destination = drive.checkDrivePath(body.destination ?? '', errors);
+    if (errors.length) return fail(res, 400, errors[0]);
     const job = jobs.start(`Restore ${service.label}`, (onLine) =>
         snapshots.restore({
             id,
+            destination: destination || undefined,
             saveFirst: body.saveFirst !== false,
             onLine,
             restartPanel: () => selfservice.restartManager(),
@@ -575,10 +588,10 @@ route('POST', /^\/api\/snapshots\/restore$/, async (req, res) => {
 });
 
 // Keyed, so the nightly run asked for while a manual one waits is the same run.
-function enqueueSnapshots({ kind, only = null }) {
-    const name = only ? `Back up ${snapshots.serviceFor(only).label}` : 'Back up';
-    return jobs.start(name, (onLine) => snapshots.backUp({ kind, only, onLine }), {
-        key: `snapshots:${only ?? 'all'}`,
+function enqueueSnapshots({ kind, only = null, destination }) {
+    const name = only ? `Back up ${snapshots.serviceFor(only).label}` : kind === 'nightly' ? 'Nightly backup' : 'Back up';
+    return jobs.start(name, (onLine) => snapshots.backUp({ kind, only, destination, onLine }), {
+        key: `snapshots:${kind}:${only ?? 'all'}:${destination ?? ''}`,
     });
 }
 

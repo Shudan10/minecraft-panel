@@ -797,59 +797,65 @@
       <div id="sub-backups-main" class="subtab active">
         <div class="grid">
           <article class="card span2">
-            <h3>Backup drive</h3>
+            <h3>Backups</h3>
             <p class="muted">
-              Everything on this page is copied to one drive plugged into this
-              machine. Copies, not a sync &mdash; nothing that happens to the
-              originals is repeated onto the drive, which is the point of having one.
+              The worlds, the allow list, operators and the panel's own settings,
+              copied to a drive plugged into this machine, into a folder named
+              <code>Minecraft Panel backups</code>. Each backup is a dated copy the
+              Restore tab can put back whole. Copies, not a sync: nothing that
+              happens to the originals is repeated onto the drive.
             </p>
-            <label>
-              Back up to
-              <select id="backup-destination"></select>
-            </label>
             <p class="hint">
               If your drive is not listed, plug it in and open it once in your
-              file manager, then press Rescan.
+              file manager, then press Rescan drives.
             </p>
+          </article>
+
+          <article class="card">
+            <h3>Back up now</h3>
+            <p class="muted">Whenever you like: pick a drive and press the button.</p>
+            <label>
+              Drive
+              <select id="backup-manual-dest" class="backup-drive-select"></select>
+            </label>
             <div class="row">
-              <button type="button" id="backup-rescan" class="ghost">Rescan drives</button>
+              <button type="button" id="snap-run-all" class="primary">Back up now</button>
+              <button type="button" class="ghost backup-rescan">Rescan drives</button>
             </div>
+            <p class="error" id="backup-manual-error" hidden></p>
+          </article>
+
+          <article class="card">
+            <h3>Every night at 3 AM</h3>
+            <p class="muted">While nobody is playing. Pick the drive and switch it on.</p>
+            <label>
+              Drive
+              <select id="backup-destination" class="backup-drive-select"></select>
+            </label>
+            <div class="toggle-row">
+              <div class="toggle-text">
+                <strong>Back up every night at 3 AM</strong>
+                <span class="muted" id="snap-next"></span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="snap-enabled" aria-label="Back up every night at 3 AM">
+                <span class="track"></span>
+              </label>
+            </div>
+            <p class="error" id="backup-nightly-error" hidden></p>
           </article>
 
           <article class="card span2">
             <h3>What is backed up</h3>
-            <p class="muted">
-              Everything happens once a night at 3 AM, while nobody is playing,
-              rather than all day. The worlds, the allow list, operators and the
-              panel's own settings are saved as dated copies that the Restore
-              tab can put back whole, in a folder named
-              <code>Minecraft Panel backups</code> on the drive.
-            </p>
-            <label class="check">
-              <input type="checkbox" id="snap-enabled"> Back up every night at 3 AM
-            </label>
+            <div class="snap-list" id="snap-services"></div>
             <label class="inline">
               Keep the last
-              <input type="number" id="snap-keep" min="0" max="30" step="1" style="max-width:5rem">
-              copies of each
+              <input type="number" id="snap-keep" min="1" max="30" step="1" style="max-width:5rem">
+              copies of each on a drive
             </label>
-            <p class="hint">0 keeps no dated copies, so there is nothing to restore from.</p>
-            <p class="hint" id="snap-next"></p>
-            <div class="snap-list" id="snap-services"></div>
-            <div class="row">
-              <button type="button" id="snap-run-all" class="ghost">Back up all now</button>
-            </div>
-            <div class="hint snap-logs" id="snap-logs"></div>
-          </article>
-
-          <article class="card span2">
-            <h3>Apply</h3>
-            <div class="row">
-              <button type="button" id="backup-save" class="primary">Save settings</button>
-              <button type="button" id="backup-revert" class="ghost" hidden>Discard changes</button>
-            </div>
+            <p class="hint">Older copies than that are removed from the backup folder after each new one is made, and nothing else on the drive is touched.</p>
             <p class="error" id="backup-error" hidden></p>
-            <div id="backup-result" class="verdict" hidden></div>
+            <div class="hint snap-logs" id="snap-logs"></div>
           </article>
         </div>
       </div>
@@ -869,6 +875,10 @@
               The list is read from the drive, so it also shows copies made
               before this machine was reinstalled.
             </p>
+            <label>
+              From the drive
+              <select id="restore-from" class="backup-drive-select"></select>
+            </label>
             <div class="row">
               <button type="button" id="restore-refresh" class="ghost">Refresh list</button>
             </div>
