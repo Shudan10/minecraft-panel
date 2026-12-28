@@ -96,16 +96,16 @@ from any other device on your network.
 
 | Flag | Environment variable | Default | What it does |
 |---|---|---|---|
-| `--dir <path>` | `QSH_STACK_DIR` | `~/.minecraft-panel` | Where everything lives |
-| `--gui-port <port>` | `QSH_GUI_PORT` | `8425` | The panel's port |
-| `--bind <address>` | `QSH_MANAGER_BIND` | `0.0.0.0` | What the panel listens on |
-| `--password <pass>` | `QSH_ADMIN_PASSWORD` | generated | The panel password |
-| `--stack-repo <owner/repo>` | `QSH_STACK_REPO` | `Shudan10/minecraft-panel` | The GitHub repository to fetch the stack from (ignored when run from a checkout) |
-| `--stack-ref <ref>` | `QSH_STACK_REF` | `main` | The branch or tag of that repository |
-| `--yes, -y` | `QSH_YES=1` | | Do not ask anything: install Docker if it is missing, and generate a password if none is given |
-| `--skip-docker-install` | `QSH_SKIP_DOCKER_INSTALL=1` | | Stop with an error instead of installing Docker |
+| `--dir <path>` | `MCP_STACK_DIR` | `~/.minecraft-panel` | Where everything lives |
+| `--gui-port <port>` | `MCP_GUI_PORT` | `8425` | The panel's port |
+| `--bind <address>` | `MCP_MANAGER_BIND` | `0.0.0.0` | What the panel listens on |
+| `--password <pass>` | `MCP_ADMIN_PASSWORD` | generated | The panel password |
+| `--stack-repo <owner/repo>` | `MCP_STACK_REPO` | `Shudan10/minecraft-panel` | The GitHub repository to fetch the stack from (ignored when run from a checkout) |
+| `--stack-ref <ref>` | `MCP_STACK_REF` | `main` | The branch or tag of that repository |
+| `--yes, -y` | `MCP_YES=1` | | Do not ask anything: install Docker if it is missing, and generate a password if none is given |
+| `--skip-docker-install` | `MCP_SKIP_DOCKER_INSTALL=1` | | Stop with an error instead of installing Docker |
 
-`QSH_DOCKER_PROBE_TIMEOUT` (default `10`, seconds) is how long one check of
+`MCP_DOCKER_PROBE_TIMEOUT` (default `10`, seconds) is how long one check of
 the Docker daemon may take before it counts as not answering.
 
 With no terminal to ask on — a CI job, `ssh host 'bash -s'`, a container
@@ -123,10 +123,10 @@ the panel wrote there.
 
 | Flag | Environment variable | What it does |
 |---|---|---|
-| `--dir <path>` | `QSH_STACK_DIR` | The install to remove (default: the directory the script is in, if that is an install, else `~/.minecraft-panel`) |
+| `--dir <path>` | `MCP_STACK_DIR` | The install to remove (default: the directory the script is in, if that is an install, else `~/.minecraft-panel`) |
 | `--keep-data` | | Keep the world's data volume, and `.env` and `conf/` with the server's settings |
 | `--keep-base-images` | | Keep the pulled base images (node, alpine, itzg/minecraft-server), which other projects may share |
-| `--yes, -y` | `QSH_YES=1` | Do not ask for confirmation |
+| `--yes, -y` | `MCP_YES=1` | Do not ask for confirmation |
 
 ### About the password
 

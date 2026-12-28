@@ -15,22 +15,22 @@ set -euo pipefail
 
 # ------------------------------------------------------------------ config --
 
-STACK_REPO="${QSH_STACK_REPO:-Shudan10/minecraft-panel}"
-STACK_REF="${QSH_STACK_REF:-main}"
-STACK_DIR="${QSH_STACK_DIR:-$HOME/.minecraft-panel}"
+STACK_REPO="${MCP_STACK_REPO:-Shudan10/minecraft-panel}"
+STACK_REF="${MCP_STACK_REF:-main}"
+STACK_DIR="${MCP_STACK_DIR:-$HOME/.minecraft-panel}"
 # Not 8080. That is the first port anyone reaches for when 80 belongs to
 # something else, and only one thing on a machine can hold it -- a control panel
 # sitting there is a panel in the way of the job it exists to do. Nothing
 # expects one on 8425, which is the point. --gui-port changes it, and so does
 # the panel itself once it is running.
-GUI_PORT="${QSH_GUI_PORT:-8425}"
+GUI_PORT="${MCP_GUI_PORT:-8425}"
 # Every interface, because a game server is a thing you open from the sofa. That
 # is also why the password below is not optional: this panel holds the Docker
 # socket, which is root on the host.
-MANAGER_BIND="${QSH_MANAGER_BIND:-0.0.0.0}"
-ADMIN_PASSWORD="${QSH_ADMIN_PASSWORD:-}"
-ASSUME_YES="${QSH_YES:-0}"
-SKIP_DOCKER_INSTALL="${QSH_SKIP_DOCKER_INSTALL:-0}"
+MANAGER_BIND="${MCP_MANAGER_BIND:-0.0.0.0}"
+ADMIN_PASSWORD="${MCP_ADMIN_PASSWORD:-}"
+ASSUME_YES="${MCP_YES:-0}"
+SKIP_DOCKER_INSTALL="${MCP_SKIP_DOCKER_INSTALL:-0}"
 
 # Set when this run generated the password, so the summary knows to print it.
 GENERATED_PASSWORD=0
@@ -130,7 +130,7 @@ DOCKER_SUDO=""
 # `docker info` is not guaranteed to come back. Docker Desktop accepts a
 # connection long before it can answer one, so the call can block for minutes
 # while the VM boots, which turns a bounded "180 tries" wait into an open one.
-DOCKER_PROBE_TIMEOUT="${QSH_DOCKER_PROBE_TIMEOUT:-10}"
+DOCKER_PROBE_TIMEOUT="${MCP_DOCKER_PROBE_TIMEOUT:-10}"
 
 # Runs a command quietly and kills it after DOCKER_PROBE_TIMEOUT seconds.
 # macOS ships no timeout(1), hence the hand-rolled one.
@@ -525,13 +525,13 @@ env_set() {
         # than vanishing inside the export.
         quoted="$(env_quote "${pair#*=}")" || { rm -f "$tmp"; exit 1; }
         keys="$keys $key"
-        export "QSH_ENV_$key=$quoted"
+        export "MCP_ENV_$key=$quoted"
     done
-    QSH_ENV_KEYS="$keys" QSH_ENV_DROP="$OBSOLETE_ENV_KEYS" awk '
+    MCP_ENV_KEYS="$keys" MCP_ENV_DROP="$OBSOLETE_ENV_KEYS" awk '
         BEGIN {
-            n = split(ENVIRON["QSH_ENV_KEYS"], order, " ")
+            n = split(ENVIRON["MCP_ENV_KEYS"], order, " ")
             for (i = 1; i <= n; i++) want[order[i]] = 1
-            split(ENVIRON["QSH_ENV_DROP"], d, " ")
+            split(ENVIRON["MCP_ENV_DROP"], d, " ")
             for (i in d) drop[d[i]] = 1
         }
         {
@@ -542,7 +542,7 @@ env_set() {
                 if (key in drop) next
                 if (key in want) {
                     if (key in done) next
-                    print key "=" ENVIRON["QSH_ENV_" key]
+                    print key "=" ENVIRON["MCP_ENV_" key]
                     done[key] = 1
                     next
                 }
@@ -551,10 +551,10 @@ env_set() {
         }
         END {
             for (i = 1; i <= n; i++)
-                if (!(order[i] in done)) print order[i] "=" ENVIRON["QSH_ENV_" order[i]]
+                if (!(order[i] in done)) print order[i] "=" ENVIRON["MCP_ENV_" order[i]]
         }
     ' "$env_file" > "$tmp" || { rm -f "$tmp"; die "Could not update $env_file."; }
-    for pair in "$@"; do unset "QSH_ENV_${pair%%=*}"; done
+    for pair in "$@"; do unset "MCP_ENV_${pair%%=*}"; done
     cat "$tmp" > "$env_file" || { rm -f "$tmp"; die "Could not write $env_file."; }
     rm -f "$tmp"
     chmod 600 "$env_file"

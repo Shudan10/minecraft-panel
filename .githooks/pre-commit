@@ -46,7 +46,7 @@ fi
 # compose interpolation, a placeholder -- is what real code looks like, so it is
 # not flagged.
 hits=$(printf '%s\n' "$added" \
-    | grep -inE "(password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)[\"']?[[:space:]]*[:=][[:space:]]*[\"']?[A-Za-z0-9/+_-]{16,}" \
+    | grep -inE "(password|passwd|secret|api[_-]?key|[a-z_]*token)[\"']?[[:space:]]*[:=][[:space:]]*[\"']?[A-Za-z0-9/+_-]{16,}" \
     | grep -vEi 'process\.env|\$\{|\$[A-Z_]+|env\[|getenv|example|placeholder|your[_-]|changeme|xxxx|<[a-z]|\*\*\*|hash|sha256|bcrypt|scrypt' \
     | head -5)
 if [ -n "$hits" ]; then

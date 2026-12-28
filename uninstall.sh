@@ -32,8 +32,8 @@ self_dir() {
     printf '%s\n' "$dir"
 }
 
-STACK_DIR="${QSH_STACK_DIR:-$(self_dir || echo "$HOME/.minecraft-panel")}"
-ASSUME_YES="${QSH_YES:-0}"
+STACK_DIR="${MCP_STACK_DIR:-$(self_dir || echo "$HOME/.minecraft-panel")}"
+ASSUME_YES="${MCP_YES:-0}"
 KEEP_DATA=0
 KEEP_BASE_IMAGES=0
 
@@ -240,33 +240,55 @@ remove_path() {
 # anything cannot be removed, those stay -- so that running this again, once
 # sudo works, still recognises the directory and finishes the job, rather than
 # refusing a half-emptied folder as "not an install".
+# What the installer puts there (CODE_ITEMS in install.sh), and what the panel
+# writes there itself. Only these are removed: anything else in the folder was
+# put there by somebody else, and is listed and left alone.
+INSTALL_ITEMS="manager uninstall.sh dev.sh README.md"
+DATA_ITEMS="conf logs"
+
 remove_install_dir() {
-    local before="${#LEFT[@]}" entry
-    shopt -s nullglob dotglob
-    for entry in "$STACK_DIR"/*; do
-        case "${entry##*/}" in
-            .env|docker-compose.yml) continue ;;
-            conf) [ "$KEEP_DATA" = "1" ] && continue ;;
-        esac
-        remove_path "$entry"
+    local before="${#LEFT[@]}" item entry
+    for item in $INSTALL_ITEMS; do
+        [ -e "$STACK_DIR/$item" ] || [ -L "$STACK_DIR/$item" ] || continue
+        remove_path "${STACK_DIR:?}/$item"
     done
-    shopt -u nullglob dotglob
+    if [ "$KEEP_DATA" != "1" ]; then
+        for item in $DATA_ITEMS; do
+            [ -e "$STACK_DIR/$item" ] && remove_path "${STACK_DIR:?}/$item"
+        done
+    fi
     if [ "${#LEFT[@]}" -gt "$before" ]; then
         warn "Left .env and docker-compose.yml in $STACK_DIR, so running this again still finds the install."
         return 0
     fi
+    remove_path "${STACK_DIR:?}/docker-compose.yml"
     if [ "$KEEP_DATA" = "1" ]; then
-        remove_path "$STACK_DIR/docker-compose.yml"
         ok "kept $STACK_DIR/.env and $STACK_DIR/conf"
-    else
-        remove_path "${STACK_DIR:?}"
-        [ -e "$STACK_DIR" ] || ok "removed $STACK_DIR"
+        return 0
     fi
+    remove_path "${STACK_DIR:?}/.env"
+    local others=()
+    shopt -s nullglob dotglob
+    for entry in "$STACK_DIR"/*; do others+=("${entry##*/}"); done
+    shopt -u nullglob dotglob
+    if [ "${#others[@]}" -eq 0 ]; then
+        rmdir "$STACK_DIR" 2>/dev/null && ok "removed $STACK_DIR"
+    else
+        warn "Left in $STACK_DIR, as the installer did not put them there: ${others[*]}"
+    fi
+}
+
+# An install, not just any folder with a compose file in it: its compose
+# project is minecraft-panel, or (after --keep-data) its .env is ours.
+looks_like_install() {
+    grep -qs '^name:[[:space:]]*minecraft-panel[[:space:]]*$' "$STACK_DIR/docker-compose.yml" && return 0
+    [ ! -e "$STACK_DIR/docker-compose.yml" ] && grep -qs '^\(STACK_DIR\|GUI_PORT\)=' "$STACK_DIR/.env" && return 0
+    return 1
 }
 
 if [ -d "$STACK_DIR" ]; then
     # Refuse to delete anything that is not recognisably our install directory.
-    if [ -f "$STACK_DIR/docker-compose.yml" ] || [ -f "$STACK_DIR/.env" ]; then
+    if looks_like_install; then
         if [ "$KEEP_DATA" = "1" ]; then
             say "Removing the install directory's code, keeping .env and conf/"
         else

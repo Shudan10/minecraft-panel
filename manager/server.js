@@ -558,7 +558,14 @@ route('POST', /^\/api\/snapshots\/run$/, async (req, res) => {
 
 // After the kept number is lowered: the page has already listed what goes.
 route('POST', /^\/api\/snapshots\/remove-extra$/, async (req, res) => {
-    const job = jobs.start('Remove older backup copies', (onLine) => snapshots.removeExtraCopies({ onLine }), {
+    const body = (await readBody(req)) ?? {};
+    const errors = [];
+    const destinations = (Array.isArray(body.destinations) ? body.destinations : [])
+        .slice(0, 4)
+        .map((d) => drive.checkDrivePath(d, errors))
+        .filter(Boolean);
+    if (errors.length) return fail(res, 400, errors[0]);
+    const job = jobs.start('Remove older backup copies', (onLine) => snapshots.removeExtraCopies({ destinations, onLine }), {
         key: 'snapshots:remove-extra',
     });
     sendJson(res, 202, { ok: true, jobId: job.id });
@@ -739,6 +746,7 @@ route('POST', /^\/api\/panel\/port$/, async (req, res) => {
         });
     }
 
+    if (refuseWhileWorking(res)) return;
     updateEnvFile({ GUI_PORT: String(wanted) });
     await selfservice.restartManager();
     sendJson(res, 202, { ok: true, port: wanted, restarting: true });
@@ -1119,6 +1127,7 @@ route('POST', /^\/api\/auth\/password$/, async (req, res) => {
                 details: ['Anything on your network can reach it, and it holds the Docker socket.'],
             });
         }
+        if (refuseWhileWorking(res)) return;
         updateEnvFile({ ADMIN_PASSWORD_HASH: '' });
         await selfservice.restartManager();
         return sendJson(res, 202, { ok: true, cleared: true, restarting: true });
@@ -1128,6 +1137,7 @@ route('POST', /^\/api\/auth\/password$/, async (req, res) => {
     if (password.length < 8) return fail(res, 400, 'Use at least 8 characters.');
     if (password.length > 200) return fail(res, 400, 'That is longer than 200 characters.');
 
+    if (refuseWhileWorking(res)) return;
     updateEnvFile({ ADMIN_PASSWORD_HASH: hashPassword(password) });
     await selfservice.restartManager();
     sendJson(res, 202, { ok: true, restarting: true });
@@ -1267,8 +1277,22 @@ route('GET', /^\/api\/system\/panel-update\/status$/, async (req, res) =>
 route('GET', /^\/api\/system\/panel-update\/log$/, async (req, res, match, url) =>
     sendJson(res, 200, selfservice.updateLog(Number(url.searchParams.get('from')) || 0)));
 
+/*
+ * The panel restarting itself (an update, a new port, a password set or
+ * cleared) recreates the container every job runs in. With a backup under way
+ * that cut it off between the world being told to stop saving and being told
+ * to start again, and a restore between the server stopping and starting; so
+ * it waits until the queue is empty.
+ */
+function refuseWhileWorking(res) {
+    if (!jobs.busy && !jobs.pending.length) return false;
+    fail(res, 409, 'Something is still running in the Update Queue. Try again once it has finished: the panel restarting now would cut it off part way.');
+    return true;
+}
+
 route('POST', /^\/api\/system\/panel-update$/, async (req, res) => {
     const body = await readBody(req);
+    if (refuseWhileWorking(res)) return;
     try {
         const started = await selfservice.updatePanel({
             repo: String(body.repo || selfservice.STACK_REPO).trim(),
@@ -1545,6 +1569,9 @@ async function bootstrap() {
     // 3 in the morning here, not in UTC.
     await snapshots.adoptHostTimezone(log);
     snapshots.schedule(() => enqueueSnapshots({ kind: 'nightly' }), log);
+    // A backup cut off by a restart (the machine, or the panel) left the world
+    // told not to save. Saving back on is harmless when it already is.
+    setTimeout(() => minecraft.resumeSaving(log).catch(() => {}), 30_000).unref?.();
 
     updates.start(log);
     domain.startWatcher(log);

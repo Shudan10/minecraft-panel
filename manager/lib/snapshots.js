@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadManagerConfig, saveManagerConfig } from './store.js';
+import { loadManagerConfig, readEnvFile, saveManagerConfig, updateEnvFile } from './store.js';
 import { docker, containerState, MINECRAFT_CONTAINER } from './dockerctl.js';
 import { IMAGE, DRIVE_GUARD, DRIVE_GONE, briefError, checkDestination, loadBackupConfig } from './drive.js';
 import { STACK_HOST, STACK_LOCAL } from './paths.js';
@@ -26,6 +26,9 @@ import { cancelRequested } from './jobs.js';
 /** The folder on the drive. */
 export const ROOT = 'Minecraft Panel backups';
 
+// .env keys that belong to this machine rather than to a backup of it.
+const MACHINE_KEYS = ['STACK_DIR', 'GUI_PORT', 'MANAGER_BIND'];
+
 /*
  * Each service and how to copy it.
  *
@@ -50,7 +53,7 @@ export const SERVICES = [
     {
         key: 'panel',
         label: 'Panel settings',
-        what: 'The panel\'s password and the server\'s settings (.env and conf). Anyone holding the drive can read these.',
+        what: 'The panel\'s password, its Cloudflare token and the server\'s settings (.env and conf). Anyone holding the drive can read these, so keep it somewhere safe.',
         hostDir: STACK_HOST,
         items: ['.env', 'conf'],
         exclude: [],
@@ -436,20 +439,43 @@ async function copyService(s, target, { kind, onLine }) {
  * push the nightly copies off the drive -- and neither kind can push out the
  * other.
  */
+/* Which of the kept counts a copy falls in: nightly, made by hand, or saved before a restore. */
+export const keepGroup = (kind) => (kind === 'before-restore' ? 'before-restore' : kind === 'nightly' ? 'nightly' : 'manual');
+
+/*
+ * Keeps the newest `keep` of each kind of copy, apart: three presses of Back
+ * up now in a day used to push out the last three nightly copies, which are
+ * the ones there for the mistake noticed the next morning. Also clears away
+ * unfinished copies (.partial) a run cut off left behind -- only one job runs
+ * at a time, so none of them is still being written.
+ */
 async function prune(s, target, keep, onLine) {
-    const { stdout } = await docker(
-        onDrive(target, '[ -d "$b/$1" ] || exit 0\ncd "$b/$1" && for d in */; do echo "${d%/}"; done', [s.key], { readOnly: true }),
-        { timeoutMs: 60_000 },
-    );
-    const names = stdout.split('\n').map((l) => l.trim()).filter((n) => ID_RE.test(`${s.key}/${n}`));
+    const list = [
+        '[ -d "$b/$1" ] || exit 0',
+        'cd "$b/$1" || exit 0',
+        'for d in */; do',
+        '  n=${d%/}',
+        '  k=$(grep -o \'"kind": *"[a-z-]*"\' "$n/manifest.json" 2>/dev/null | head -n 1 | sed \'s/.*"\\([a-z-]*\\)"$/\\1/\')',
+        '  printf "%s\\t%s\\n" "$n" "$k"',
+        'done',
+    ].join('\n');
+    const { stdout } = await docker(onDrive(target, list, [s.key], { readOnly: true }), { timeoutMs: 60_000 });
+    const rows = stdout.split('\n').map((l) => l.split('\t')).filter(([n]) => n);
+    const copies = rows.filter(([n]) => ID_RE.test(`${s.key}/${n}`));
+    const partial = rows.map(([n]) => n).filter((n) => /\.partial$/.test(n) && ID_RE.test(`${s.key}/${n.replace(/\.partial$/, '')}`));
     const old = [];
-    for (const before of [false, true]) {
-        const kind = names.filter((n) => n.endsWith('_before-restore') === before).sort().reverse();
-        old.push(...kind.slice(keep));
+    for (const group of ['nightly', 'manual', 'before-restore']) {
+        const mine = copies
+            .filter(([n, k]) => keepGroup(n.endsWith('_before-restore') ? 'before-restore' : k) === group)
+            .map(([n]) => n)
+            .sort()
+            .reverse();
+        old.push(...mine.slice(keep));
     }
-    if (!old.length) return;
-    onLine(`${s.label}: removing ${old.length} older cop${old.length === 1 ? 'y' : 'ies'} (keeping ${keep}).`);
-    await docker(onDrive(target, 'cd "$b/$1"; shift; for d in "$@"; do rm -rf "./$d"; done', [s.key, ...old]), { timeoutMs: 10 * 60_000 });
+    if (old.length) onLine(`${s.label}: removing ${old.length} older cop${old.length === 1 ? 'y' : 'ies'} (keeping ${keep} of each kind).`);
+    if (partial.length) onLine(`${s.label}: clearing away ${partial.length} unfinished cop${partial.length === 1 ? 'y' : 'ies'} an earlier run left.`);
+    if (!old.length && !partial.length) return;
+    await docker(onDrive(target, 'cd "$b/$1"; shift; for d in "$@"; do rm -rf "./$d"; done', [s.key, ...old, ...partial]), { timeoutMs: 10 * 60_000 });
 }
 
 /**
@@ -457,12 +483,17 @@ async function prune(s, target, keep, onLine) {
  * number is lowered, after the page has listed what will go and been told
  * yes, rather than leaving it for the next night to do unseen.
  */
-export async function removeExtraCopies({ onLine = () => {} } = {}) {
-    const target = await driveTarget();
+export async function removeExtraCopies({ destinations = [], onLine = () => {} } = {}) {
     const { keep } = loadSnapshotConfig();
-    for (const s of SERVICES) {
-        if (cancelRequested()) break;
-        await prune(s, target, keep, onLine);
+    // The drives the page listed and was told yes for: the nightly one unless named.
+    const drives = destinations.length ? [...new Set(destinations)] : [loadBackupConfig().destination];
+    for (const where of drives) {
+        const target = await driveTarget(where);
+        onLine(`\n> ${where}`);
+        for (const s of SERVICES) {
+            if (cancelRequested()) break;
+            await prune(s, target, keep, onLine);
+        }
     }
     onLine(keep ? `Done. Each keeps at most ${keep} cop${keep === 1 ? 'y' : 'ies'}.` : 'Done. No dated copies are left on the drive.');
 }
@@ -617,9 +648,16 @@ async function restoreOne({ id, saveFirst = true, destination, onLine = () => {}
         await docker(['stop', '-t', '120', s.app], { timeoutMs: 180_000 });
     }
 
+    // This machine's own .env values, kept through a restore of the panel's
+    // settings: a copy made on another machine, or in another folder, would
+    // otherwise bring the panel back pointing at a folder that is not there.
+    const here = s.key === 'panel' ? readEnvFile() : {};
     try {
         onLine('Putting the files back...');
         await unpack(s, target, id, onLine);
+        if (s.key === 'panel') {
+            updateEnvFile(Object.fromEntries(MACHINE_KEYS.filter((k) => here[k] !== undefined).map((k) => [k, here[k]])));
+        }
     } catch (err) {
         // Started again either way: a half-restored app that is running says
         // what is wrong with it, one left stopped only says it is stopped.

@@ -209,6 +209,14 @@ async function removeRecord(tok, zoneId, recordId) {
 /** The every-few-minutes check, and the Check now button. */
 export async function refresh() {
     const c = load();
+    // Written back over what is there now, not over this copy: the checks
+    // below take up to a minute of network calls, and a name set, removed or
+    // disconnected meanwhile has to stay that way.
+    const put = (fields) => {
+        const fresh = load();
+        if (fresh.recordId !== c.recordId || fresh.hostname !== c.hostname) return;
+        save({ ...fresh, ...fields });
+    };
     const tok = token();
     if (!tok || !c.hostname || !c.recordId) return status();
     const now = new Date().toISOString();
@@ -216,11 +224,11 @@ export async function refresh() {
     try {
         found = await homeAddress();
     } catch (err) {
-        save({ ...c, checkedAt: now, problem: err.message });
+        put({ checkedAt: now, problem: err.message });
         return status();
     }
     if (found.vpn) {
-        save({ ...c, checkedAt: now, problem: VPN_MESSAGE });
+        put({ checkedAt: now, problem: VPN_MESSAGE });
         return status();
     }
     try {
@@ -231,9 +239,9 @@ export async function refresh() {
             await call(tok, 'PATCH', `/zones/${c.zoneId}/dns_records/${c.recordId}`, { content: found.ip });
             changedAt = now;
         }
-        save({ ...c, ip: found.ip, checkedAt: now, changedAt, problem: null });
+        put({ ip: found.ip, checkedAt: now, changedAt, problem: null });
     } catch (err) {
-        save({ ...c, checkedAt: now, problem: err.message });
+        put({ checkedAt: now, problem: err.message });
     }
     return status();
 }

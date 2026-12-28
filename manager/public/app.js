@@ -256,7 +256,9 @@ $('login-form').addEventListener('submit', async (event) => {
 
 $('logout').addEventListener('click', async () => {
     await fetch('/api/logout', { method: 'POST' });
-    showLogin();
+    // Reloaded rather than hidden: nothing of the session (open streams, logs,
+    // what was typed) stays in the page behind the sign-in form.
+    location.reload();
 });
 
 // --------------------------------------------------------- navigation ---
@@ -622,7 +624,8 @@ function progressFromLine(line) {
      */
     if (pendingAction.key === 'snapshots') {
         const total = pendingAction.snapTotal || 1;
-        if (/^> /.test(line)) {
+        // "\n> Minecraft" per thing copied (the job's own "> Back up" title has no newline).
+        if (/^\n> /.test(line)) {
             pendingAction.snapIndex = (pendingAction.snapIndex ?? -1) + 1;
             return setProgress(Math.min(0.95, pendingAction.snapIndex / total));
         }
@@ -1487,7 +1490,7 @@ for (const name of FORM_NAMES) {
         setFormDirty(name, false);
         // Read back fresh rather than restored from a copy, so it is what the
         // server has now, not what it had when the editing started.
-        Promise.resolve(name === 'backup' ? loadBackup() : loadApps()).catch(() => {});
+        loadApps().catch(() => {});
     });
 }
 
@@ -1709,6 +1712,8 @@ for (const name of APP_KEYS) {
         } catch (e) {
             err.textContent = e.message;
             err.hidden = false;
+            // The error line is on the Server page; the button may be on Settings.
+            toast(e.message, 'bad');
         } finally {
             releaseControl(id);
         }
@@ -1833,6 +1838,15 @@ for (const button of document.querySelectorAll('[data-app-action]')) {
     button.addEventListener('click', async () => {
         const [name, action] = button.dataset.appAction.split('/');
         const verb = ACTION_VERBS[action] ?? action;
+        if (name === 'minecraft' && action === 'restart' && mcPlayers?.online?.length) {
+            const n = mcPlayers.online.length;
+            const sure = await askConfirm({
+                title: 'Restart the Minecraft server?',
+                body: `${n} player${n === 1 ? ' is' : 's are'} on now and will be disconnected. The world is saved first, and they can rejoin in a minute or two.`,
+                confirmLabel: 'Restart',
+            });
+            if (!sure) return;
+        }
         await queueAction({
             title: `${verb} ${appsState?.apps?.[name]?.label ?? name}`,
             request: (headers) => api(`/api/apps/${button.dataset.appAction}`, { method: 'POST', headers }),
@@ -2675,7 +2689,7 @@ for (const button of document.querySelectorAll('[data-mc-command]')) {
  * command and the log a docker call, which is nothing once and wasteful every
  * few seconds from a tab sitting in the background.
  */
-const pageOpen = (...names) => !document.hidden && names.some((n) => $(`tab-${n}`)?.classList.contains('active'));
+const pageOpen = (...names) => pollable() && names.some((n) => $(`tab-${n}`)?.classList.contains('active'));
 setInterval(() => {
     if (pageOpen('server', 'players')) loadMinecraftPlayers();
 }, 8000);
@@ -2723,7 +2737,9 @@ function renderServiceRow(key, state) {
     const input = navSwitch(key);
     if (!input) return;
     const label = input.closest('.switch');
-    const row = label?.closest('.nav-row');
+    // On a phone the switch sits on the Server page (see placeNav), so its
+    // sidebar row is found through the row's own dot rather than around it.
+    const row = label?.closest('.nav-row') ?? document.querySelector(`.nav-dot[data-health="${state?.tab ?? key}"]`)?.closest('.nav-row');
     if (!row) return;
 
     let button = row.querySelector('[data-install]');
@@ -4028,6 +4044,10 @@ $('global-update-btn').addEventListener('click', async () => {
     if (!update) return;
 
     button.disabled = true;
+    // The last run's start time, read before this one begins: the screen
+    // waits for a different one rather than comparing this device's clock
+    // with the server's, which a wrong clock on either side defeated.
+    const before = await api('/api/system/panel-update/status').catch(() => ({}));
     try {
         await api('/api/system/panel-update', { method: 'POST', body: { repo, ref } });
     } catch (e) {
@@ -4037,7 +4057,7 @@ $('global-update-btn').addEventListener('click', async () => {
     }
 
     button.disabled = false;
-    openUpdateScreen(Date.now() / 1000);
+    openUpdateScreen({ prior: before.at ?? '' });
 });
 
 /*
@@ -4051,7 +4071,7 @@ $('global-update-btn').addEventListener('click', async () => {
  * page reloads onto the new version.
  */
 const UPDATE_STEPS = ['Downloading', 'Replacing files', 'Rebuilding', 'Restarting'];
-const updating = { on: false, pressed: 0, opened: 0, from: 0, lines: [], partial: false, wasDown: false, timer: null };
+const updating = { on: false, prior: null, opened: 0, from: 0, lines: [], partial: false, wasDown: false, timer: null };
 const UPDATE_IDLE_S = 90; // nothing begun after this long: it is not coming
 const UPDATE_LONGEST_S = 20 * 60; // far longer than an update takes
 
@@ -4063,10 +4083,16 @@ function updateStepIndex(step = '') {
     return -1;
 }
 
-/** pressed: when Update was clicked here (unix seconds), or 0 when the page opened on an update already under way. */
-function openUpdateScreen(pressed = 0) {
+/**
+ * prior: the start time of the run before the one just asked for ('' for
+ * none), so its leftovers are not taken for this one; null when the page
+ * opened on an update already under way. since: when that one began (unix
+ * seconds), so "taking too long" counts from then rather than from the reload.
+ */
+function openUpdateScreen({ prior = null, since = null } = {}) {
     if (updating.on) return;
-    Object.assign(updating, { on: true, pressed, opened: Date.now() / 1000, from: 0, lines: [], partial: false, wasDown: false });
+    const now = Date.now() / 1000;
+    Object.assign(updating, { on: true, prior, opened: since && since < now ? since : now, from: 0, lines: [], partial: false, wasDown: false });
     $('us-title').textContent = 'Updating Minecraft Panel';
     $('us-sub').textContent = 'Please wait. The panel restarts by itself at the end. The Minecraft server keeps running.';
     $('us-actions').hidden = true;
@@ -4134,11 +4160,10 @@ async function pollUpdate() {
         return;
     }
     // For a moment after Update is clicked the files can still be the last
-    // run's: a status from before the click is not this update's yet.
-    const at = Date.parse(p.at || '') / 1000;
-    if (updating.pressed && !(at >= updating.pressed - 30)) {
+    // run's: until the start time changes, they are not this update's yet.
+    if (updating.prior !== null && (p.at ?? '') === updating.prior) {
         p = { steps: [] };
-        updating.lines = [];
+        Object.assign(updating, { lines: [], partial: false, from: 0 });
     }
     drawUpdate(p);
 
@@ -4184,7 +4209,7 @@ async function resumeUpdateScreen() {
     try {
         const p = await api('/api/system/panel-update/status');
         const age = Date.now() / 1000 - Date.parse(p.at || '') / 1000;
-        if (p.running && age < UPDATE_LONGEST_S) openUpdateScreen(0);
+        if (p.running && age < UPDATE_LONGEST_S) openUpdateScreen({ since: Date.parse(p.at) / 1000 });
     } catch {
         /* nothing to resume */
     }
@@ -4559,7 +4584,9 @@ $('snap-enabled').addEventListener('change', async () => {
 
 $('backup-manual-dest').addEventListener('change', () => {
     showErr('backup-manual-error', null);
-    if ($('backup-manual-dest').value) api('/api/backup', { method: 'PUT', body: { manualDestination: $('backup-manual-dest').value } }).catch(() => {});
+    if ($('backup-manual-dest').value) {
+        api('/api/backup', { method: 'PUT', body: { manualDestination: $('backup-manual-dest').value } }).catch((e) => showErr('backup-manual-error', e.message));
+    }
 });
 
 // --- what is backed up, and how many copies are kept ---
@@ -4582,16 +4609,18 @@ $('snap-services').addEventListener('change', async (event) => {
  * The copies that keeping only `keep` would remove, read from the drive, as
  * lines for the confirm: which app, how many, how big. Null when none would go.
  */
-async function copiesBeyond(keep) {
-    const r = await api('/api/snapshots/copies');
-    if (r.error) throw new Error(`Could not read the drive to see which copies would be removed: ${r.error}`);
+async function copiesBeyond(keep, where) {
+    const r = await api(`/api/snapshots/copies?drive=${encodeURIComponent(where)}`);
+    if (r.error) throw new Error(`Could not read ${where} to see which copies would be removed: ${r.error}`);
     const lines = [];
     let count = 0;
     let bytes = 0;
     for (const s of snapState?.services ?? []) {
         const list = r.copies?.[s.key] ?? [];
-        // Copies made before a restore are counted on their own, as the drive keeps them.
-        const going = [false, true].flatMap((before) => list.filter((c) => (c.kind === 'before-restore') === before).slice(keep));
+        // Each kind is kept apart, as the drive keeps them: nightly, by hand,
+        // and saved before a restore (see keepGroup in lib/snapshots.js).
+        const group = (k) => (k === 'before-restore' ? 'before-restore' : k === 'nightly' ? 'nightly' : 'manual');
+        const going = ['nightly', 'manual', 'before-restore'].flatMap((g) => list.filter((c) => group(c.kind) === g).slice(keep));
         if (!going.length) continue;
         const size = going.reduce((n, c) => n + (c.bytes || 0), 0);
         count += going.length;
@@ -4602,6 +4631,18 @@ async function copiesBeyond(keep) {
 }
 
 $('snap-keep').addEventListener('change', async () => {
+    // One change at a time: reading the drives takes a few seconds, and a
+    // second click meanwhile would ask, and save, over the first.
+    if (isHeld('snap-keep')) return;
+    holdControl('snap-keep');
+    try {
+        await changeKeep();
+    } finally {
+        releaseControl('snap-keep');
+    }
+});
+
+async function changeKeep() {
     showErr('backup-error', null);
     const keep = Number($('snap-keep').value);
     const was = snapState?.config?.keep ?? 3;
@@ -4611,21 +4652,34 @@ $('snap-keep').addEventListener('change', async () => {
         return;
     }
     if (keep === was) return;
-    // Fewer than before: say what that removes from the nightly drive, and ask.
+    // Fewer than before: say what that removes, from each drive backed up to
+    // (each backup trims its own drive to this number), and ask.
     let removing = null;
-    if (keep < was && backupConfig?.destination) {
-        try {
-            removing = await copiesBeyond(keep);
-        } catch (e) {
-            showErr('backup-error', e.message);
-            $('snap-keep').value = was;
-            return;
+    const drivesUsed = [...new Set([backupConfig?.destination, backupConfig?.manualDestination].filter(Boolean))];
+    if (keep < was && drivesUsed.length) {
+        const found = [];
+        for (const where of drivesUsed) {
+            try {
+                const r = await copiesBeyond(keep, where);
+                if (r) found.push({ where, ...r });
+            } catch (e) {
+                // A drive that is not plugged in loses nothing now; its next
+                // backup trims it, so it is named rather than counted.
+                found.push({ where, unread: e.message });
+            }
         }
-        if (removing) {
+        const listed = found.filter((f) => !f.unread);
+        if (listed.length) {
+            const count = listed.reduce((n, f) => n + f.count, 0);
+            const bytes = listed.reduce((n, f) => n + f.bytes, 0);
+            removing = { count, destinations: listed.map((f) => f.where) };
+            const unread = found.filter((f) => f.unread).map((f) => `${f.where} could not be read now; its older copies go at its next backup.`);
             const ok = await askConfirm({
-                title: `Remove ${removing.count} backup cop${removing.count === 1 ? 'y' : 'ies'} (${humanBytes(removing.bytes)}) from the drive?`,
+                title: `Remove ${count} backup cop${count === 1 ? 'y' : 'ies'} (${humanBytes(bytes)})?`,
                 body:
-                    `Keeping the last ${keep} removes the older ones from ${backupConfig.destination}/Minecraft Panel backups:\n\n${removing.lines.join('\n')}\n\n` +
+                    `Keeping the last ${keep} removes the older ones from the Minecraft Panel backups folder:\n\n` +
+                    listed.map((f) => `${f.where}\n${f.lines.join('\n')}`).join('\n\n') +
+                    `${unread.length ? `\n\n${unread.join('\n')}` : ''}\n\n` +
                     'They cannot be restored from afterwards. Nothing else on the drive is touched.',
                 confirmLabel: 'Remove them',
                 danger: true,
@@ -4645,7 +4699,7 @@ $('snap-keep').addEventListener('change', async () => {
                 key: 'snapshots-remove',
                 title: 'Removing older backup copies',
                 note: 'Deleting the copies listed from the drive.',
-                request: () => api('/api/snapshots/remove-extra', { method: 'POST' }),
+                request: () => api('/api/snapshots/remove-extra', { method: 'POST', body: { destinations: removing.destinations } }),
             });
             if (job) loadBackup().catch(() => {});
         }
@@ -4653,7 +4707,7 @@ $('snap-keep').addEventListener('change', async () => {
         showErr('backup-error', e.message);
         $('snap-keep').value = was;
     }
-});
+}
 
 /** Backs up one thing, or every one that is ticked when `service` is null. */
 async function runSnapshots(service) {
@@ -4701,7 +4755,9 @@ const RESTORE_WARNINGS = {
         'The server keeps running; a changed setting takes effect the next time it is updated or restarted.',
 };
 
+let restoreLook = 0;
 async function loadRestore() {
+    const look = ++restoreLook;
     const box = $('restore-list');
     const err = $('restore-error');
     err.hidden = true;
@@ -4714,6 +4770,8 @@ async function loadRestore() {
     } catch (e) {
         r = { copies: {}, error: e.message };
     }
+    // A newer look (another drive picked meanwhile) draws instead.
+    if (look !== restoreLook) return;
     if (r.error) {
         err.hidden = false;
         err.textContent = r.error;

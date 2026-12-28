@@ -25,7 +25,7 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-STACK_DIR="${QSH_STACK_DIR:-$HOME/.minecraft-panel}"
+STACK_DIR="${MCP_STACK_DIR:-$HOME/.minecraft-panel}"
 OVERRIDE="$STACK_DIR/conf/dev.yml"
 
 if [ -t 1 ]; then

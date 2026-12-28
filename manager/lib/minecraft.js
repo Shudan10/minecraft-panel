@@ -1,6 +1,8 @@
+import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import readline from 'node:readline';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import zlib from 'node:zlib';
@@ -90,6 +92,14 @@ export async function rcon(command, { timeoutMs = 20_000 } = {}) {
  * reply comes back as text, and "That player does not exist" arrives exactly
  * the way "Made Steve a server operator" does.
  */
+/** Turns saving back on, after a backup that was cut off before it could. */
+export async function resumeSaving(log = () => {}) {
+    const state = await containerState(CONTAINER);
+    if (!state.running) return;
+    await rcon('save-on', { timeoutMs: 10_000 });
+    log('minecraft      : saving is on');
+}
+
 const REFUSED = /does not exist|unknown or incomplete|incorrect argument|no player was found|unknown command|nothing changed|could not|isn't|is not (?:banned|on the whitelist|an operator)/i;
 
 async function rconChecked(command) {
@@ -181,10 +191,17 @@ async function writeDataFile(running, file, content) {
     await inDataDir(running, script, { QSH_FILE: file, QSH_DATA: Buffer.from(content, 'utf8').toString('base64') });
 }
 
-async function editList(running, file, change) {
-    const files = await readDataFiles(running);
-    const next = change(parseList(files[file]));
-    await writeDataFile(running, file, `${JSON.stringify(next, null, 2)}\n`);
+// One edit of the lists at a time: each reads the file, changes it and writes
+// it back, and two at once (two Allow clicks) lost one of them.
+let listEdits = Promise.resolve();
+function editList(running, file, change) {
+    const run = listEdits.then(async () => {
+        const files = await readDataFiles(running);
+        const next = change(parseList(files[file]));
+        await writeDataFile(running, file, `${JSON.stringify(next, null, 2)}\n`);
+    });
+    listEdits = run.catch(() => {});
+    return run;
 }
 
 /**
@@ -318,42 +335,73 @@ const withPlatform = (rows) =>
  */
 const ATTEMPTS_FILE = path.join(CONF_DIR, 'join-attempts.json');
 const MAX_ATTEMPTS = 100;
-const REFUSED_JOIN = /^(\S+)\s.*?Disconnecting (\.?[A-Za-z0-9_]{1,17}) \(\/([0-9A-Fa-f.:\[\]]+):\d+\): You are not white-?listed on this server/;
+// The server's own line, straight after its "[HH:MM:SS INFO]: " prefix -- so
+// a player typing the same words in chat ("<Steve> Disconnecting ...") does
+// not make an entry.
+const REFUSED_JOIN = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z) \[\d{2}:\d{2}:\d{2} INFO\]: Disconnecting (\.?[A-Za-z0-9_]{1,17}) \(\/([0-9A-Fa-f.:\[\]]+):\d+\): You are not white-?listed on this server!?$/;
+const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 
 let attemptsBusy = null;
 
-async function readAttempts() {
-    const store = readJson(ATTEMPTS_FILE, { cursor: null, players: {} });
-    const since = store.cursor ?? `${30 * 24}h`;
-    let out = '';
+/*
+ * The stored list. Players are kept in a Map while in use: a player can be
+ * called __proto__ or constructor, and as keys of a plain object those changed
+ * every object in the panel, or threw and stopped the list for good.
+ */
+function loadAttempts() {
+    // Parsed here rather than through readJson, whose defaults merge drops a
+    // key that is also an object's own (a player called toString).
+    let raw = {};
     try {
-        ({ stdout: out } = await docker(['logs', '--timestamps', '--since', since, CONTAINER], { timeoutMs: 20_000 }));
-    } catch (err) {
-        out = String(err.stdout ?? '');
+        raw = JSON.parse(fs.readFileSync(ATTEMPTS_FILE, 'utf8')) ?? {};
+    } catch {
+        /* none yet, or unreadable: start again */
     }
-    let newest = store.cursor;
-    for (const line of out.split('\n')) {
-        const m = REFUSED_JOIN.exec(line);
-        if (!m) continue;
-        const [, ts, name, ip] = m;
-        const key = name.toLowerCase();
-        const p = store.players[key] ?? { name, first: ts, tries: 0 };
-        // A line already counted (the log is read from the last time on,
-        // and that last line comes again) is not counted twice.
-        if (p.last && ts <= p.last) continue;
-        p.name = name;
-        p.ip = ip;
-        p.last = ts;
-        p.tries += 1;
-        p.dismissed = false;
-        store.players[key] = p;
-        if (!newest || ts > newest) newest = ts;
-    }
-    store.cursor = newest;
+    const players = new Map(Object.entries(raw.players ?? {}).filter(([, p]) => p && typeof p === 'object'));
+    return { cursor: RFC3339.test(String(raw.cursor ?? '')) ? raw.cursor : null, players };
+}
+
+function saveAttempts({ cursor, players }) {
     // The most recent hundred are plenty to answer "who has been trying?".
-    const keys = Object.keys(store.players).sort((a, b) => String(store.players[b].last).localeCompare(String(store.players[a].last)));
-    for (const k of keys.slice(MAX_ATTEMPTS)) delete store.players[k];
-    writeJson(ATTEMPTS_FILE, store);
+    const keep = [...players].sort(([, a], [, b]) => String(b.last).localeCompare(String(a.last))).slice(0, MAX_ATTEMPTS);
+    writeJson(ATTEMPTS_FILE, { cursor, players: Object.fromEntries(keep) });
+}
+
+/* Every refusal in the server's log since `since`, read a line at a time: the log can be far longer than any buffer. */
+function refusalsSince(since) {
+    return new Promise((resolve) => {
+        const found = [];
+        const child = spawn('docker', ['logs', '--timestamps', '--since', since, CONTAINER], { stdio: ['ignore', 'pipe', 'ignore'] });
+        const timer = setTimeout(() => child.kill('SIGKILL'), 60_000);
+        readline.createInterface({ input: child.stdout }).on('line', (line) => {
+            const m = REFUSED_JOIN.exec(line);
+            if (m) found.push({ ts: m[1], name: m[2], ip: m[3] });
+        });
+        child.on('error', () => resolve(found));
+        child.on('close', () => {
+            clearTimeout(timer);
+            resolve(found);
+        });
+    });
+}
+
+async function readAttempts() {
+    const { cursor } = loadAttempts();
+    // From a little before the last look, so a line written as it happened is
+    // not missed; one already counted is told apart by its time below.
+    const readAt = new Date(Date.now() - 5000).toISOString();
+    const refusals = await refusalsSince(cursor ?? `${30 * 24}h`);
+    // Read again only now, after the wait: a Dismiss pressed meanwhile is kept.
+    const store = loadAttempts();
+    for (const { ts, name, ip } of refusals) {
+        const key = name.toLowerCase();
+        const p = store.players.get(key) ?? { name, first: ts, tries: 0 };
+        if (p.last && ts <= p.last) continue;
+        Object.assign(p, { name, ip, last: ts, tries: (Number(p.tries) || 0) + 1, dismissed: false });
+        store.players.set(key, p);
+    }
+    store.cursor = readAt;
+    saveAttempts(store);
     return store;
 }
 
@@ -364,7 +412,7 @@ export async function joinAttempts(allowed = []) {
     });
     const store = await attemptsBusy;
     const listed = new Set(allowed.map((p) => String(p.name).toLowerCase()));
-    return Object.values(store.players)
+    return [...store.players.values()]
         .filter((p) => !p.dismissed && !listed.has(p.name.toLowerCase()))
         .sort((a, b) => String(b.last).localeCompare(String(a.last)))
         .map((p) => ({ name: p.name, platform: p.name.startsWith(BEDROCK_PREFIX) ? 'bedrock' : 'java', ip: p.ip, first: p.first, last: p.last, tries: p.tries }));
@@ -372,11 +420,11 @@ export async function joinAttempts(allowed = []) {
 
 /** Takes someone off the tried-to-join list until they try again. */
 export function dismissAttempt(name) {
-    const store = readJson(ATTEMPTS_FILE, { cursor: null, players: {} });
-    const p = store.players[String(name ?? '').toLowerCase()];
+    const store = loadAttempts();
+    const p = store.players.get(String(name ?? '').toLowerCase());
     if (!p) throw userError('That player is not on the list.', 404);
     p.dismissed = true;
-    writeJson(ATTEMPTS_FILE, store);
+    saveAttempts(store);
 }
 
 /** Everything the Players page shows, in one call. */
