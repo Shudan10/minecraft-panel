@@ -450,6 +450,30 @@ pre {
     .toast { bottom: calc(88px + var(--peek-h, 0px) + env(safe-area-inset-bottom)); }
     .queue-peek { bottom: calc(80px + env(safe-area-inset-bottom)); right: 16px; }
 
+    /* All logs and Update Queue keep their names on a phone: small, under
+       the icon, the way the dock's are, so both fit beside the page title. */
+    .topbar-sys { gap: 2px; flex: 0 0 auto; }
+    .topbar-sys .sys-item {
+        flex-direction: column;
+        justify-content: center;
+        gap: 2px;
+        height: auto;
+        min-height: 44px;
+        padding: 3px 6px;
+    }
+    .topbar-sys .sys-label {
+        display: block;
+        font-family: var(--pixel);
+        font-size: 11px;
+        font-weight: 400;
+        line-height: 1;
+        text-shadow: 1px 1px 0 #000000;
+        word-spacing: 0.25em;
+    }
+    .topbar-sys .sys-item svg { width: 20px; height: 20px; }
+    .topbar-sys .nav-count { top: -2px; right: 0; }
+    #page-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; }
+
     /* Back to More. */
     .topbar { gap: 4px; }
     .dock-back:not([hidden]) {
