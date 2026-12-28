@@ -29,7 +29,10 @@ operators, bans and kicks, by Java name or Bedrock gamertag, whether or not the
 server is running. Anyone turned away for not being on the list shows under
 Tried to join, with a button to add them. Add your own Java Edition worlds by uploading them or from a
 folder on this machine, and switch between them under Worlds; the one you leave
-is kept. The Log page shows what the server says and takes commands. Paper and
+is kept. The Log page shows what the server says and takes commands. On a phone, or added
+to its home screen, a dock along the bottom takes the sidebar's place: Players,
+Worlds, Server, Settings and More (Log, Updates, Backups, This machine and
+Panel settings), with the start/stop switch on the Server page. Paper and
 Geyser are fetched fresh on every start, so a restart is also the update.
 
 Xbox, PlayStation and Switch have no Add Server button, so one switch under

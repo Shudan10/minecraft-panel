@@ -263,7 +263,9 @@ const SIDEBAR_KEY = 'minecraft-panel-sidebar';
 const MOBILE = () => window.matchMedia('(max-width: 860px)').matches;
 
 function selectTab(name) {
-    let title = name;
+    // The dock's More page is a phone's; on a wide screen the sidebar is.
+    if (name.startsWith('m-') && !MOBILE()) name = 'server';
+    let title = document.getElementById(`tab-${name}`)?.dataset.title ?? name;
     for (const item of document.querySelectorAll('.nav-item')) {
         const active = item.dataset.tab === name;
         item.classList.toggle('active', active);
@@ -282,6 +284,7 @@ function selectTab(name) {
         tab.classList.toggle('active', tab.id === `tab-${name}`);
     }
     $('page-title').textContent = title;
+    markDock(name);
     // Read on arrival rather than polled: nothing on it changes by itself.
     if (name === 'global' || name === 'updates') loadGlobal().catch(() => {});
     // Asked on arrival, but not on every visit: the hourly scan covers the
@@ -308,6 +311,82 @@ function selectTab(name) {
 for (const item of document.querySelectorAll('.nav-item, .sys-item')) {
     item.addEventListener('click', () => selectTab(item.dataset.tab));
 }
+
+// --- the dock (narrow screens) ---
+
+/*
+ * Five places along the bottom of a phone: Players, Worlds, Server, Settings
+ * and More. More is a list of the rest, and its rows are the sidebar's own,
+ * moved over, so their dots and links are the ones the panel keeps up to
+ * date; the start/stop switch moves onto the Server page. A wide screen gets
+ * them all back. All logs and Update Queue stay in the top bar.
+ */
+const DOCK_PAGES = ['players', 'worlds', 'server', 'settings'];
+
+function dockOf(tab) {
+    if (DOCK_PAGES.includes(tab)) return tab;
+    if (tab === 'logs' || tab === 'queue') return null;
+    return 'more';
+}
+
+function markDock(tab) {
+    const dock = dockOf(tab);
+    for (const b of document.querySelectorAll('.dock-item')) b.classList.toggle('active', b.dataset.dock === dock);
+    $('dock-back').hidden = !(dock === 'more' && tab !== 'm-more');
+}
+
+// Where each moved thing came from, so it can go back exactly there.
+const navHomes = new Map();
+function parkIn(node, target) {
+    if (!navHomes.has(node)) {
+        const mark = document.createComment('dock: moved from here');
+        node.before(mark);
+        navHomes.set(node, mark);
+    }
+    if (node.parentElement !== target) target.appendChild(node);
+}
+function unpark(node) {
+    const mark = navHomes.get(node);
+    if (mark && node.previousSibling !== mark) mark.after(node);
+}
+
+function placeNav() {
+    const mobile = MOBILE();
+    const moves = [];
+    const section = document.querySelector('[data-holds-rows]');
+    for (const tab of section.dataset.holdsRows.split(' ')) {
+        moves.push([document.querySelector(`#sidebar .nav-item[data-tab="${tab}"], .m-list .nav-item[data-tab="${tab}"]`)?.closest('.nav-row'), section]);
+    }
+    moves.push([document.querySelector('.nav-group[data-group="panel"]'), document.querySelector('[data-holds="panel"]')]);
+    moves.push([document.querySelector('.sidebar-foot'), document.querySelector('.m-foot')]);
+    moves.push([navSwitch('minecraft')?.closest('.switch'), $('m-switch-home')]);
+    for (const [node, target] of moves) {
+        if (!node) continue;
+        if (mobile) parkIn(node, target);
+        else unpark(node);
+    }
+    const open = document.querySelector('.tab.active')?.id?.replace(/^tab-/, '') ?? 'server';
+    if (!mobile && open.startsWith('m-')) selectTab('server');
+    else markDock(open);
+}
+// Both: some browsers skip the media query's own event when a window is
+// resized past it, and placeNav does nothing when nothing needs moving.
+window.matchMedia('(max-width: 860px)').addEventListener('change', placeNav);
+window.addEventListener('resize', placeNav);
+
+for (const b of document.querySelectorAll('.dock-item')) {
+    b.addEventListener('click', () => {
+        selectTab(b.dataset.dock === 'more' ? 'm-more' : b.dataset.dock);
+        window.scrollTo({ top: 0 });
+    });
+}
+$('dock-back').addEventListener('click', () => selectTab('m-more'));
+
+// A tap anywhere on a list row opens it, the arrow at its end included.
+document.querySelector('.m-list').addEventListener('click', (event) => {
+    if (event.target.closest('.switch, .nav-item')) return;
+    event.target.closest('.nav-row')?.querySelector('.nav-item')?.click();
+});
 
 // --- sub-tabs (panels inside one destination) ---
 
@@ -362,6 +441,8 @@ function restorePlace() {
 // --- service switches in the sidebar ---
 
 const navSwitch = (service) => document.querySelector(`[data-service="${service}"]`);
+// Now that navSwitch exists: put the rows where this screen's width wants them.
+placeNav();
 
 /**
  * The health dot beside a destination.

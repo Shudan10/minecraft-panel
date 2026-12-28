@@ -116,6 +116,7 @@
         </button>
       </div>
 
+      <div class="nav-group" data-group="panel">
       <p class="nav-group-title">Panel</p>
       <div class="nav-row">
         <button class="nav-item" data-tab="backups" title="Backups">
@@ -136,6 +137,7 @@
         </button>
       </div>
 
+      </div>
     </nav>
 
     <div class="sidebar-foot">
@@ -148,10 +150,39 @@
 
   <div class="sidebar-scrim" id="sidebar-scrim" hidden></div>
 
+  <!-- A phone's way round the panel, in place of the sidebar. -->
+  <nav class="dock" id="dock" aria-label="Sections">
+    <button type="button" class="dock-item" data-dock="players">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0"/><path d="M16 4.6a3.5 3.5 0 010 6.8M18 14.2a6.5 6.5 0 013.5 5.8"/></svg>
+      <span>Players</span>
+    </button>
+    <button type="button" class="dock-item" data-dock="worlds">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 010 18a15 15 0 010-18z"/></svg>
+      <span>Worlds</span>
+    </button>
+    <button type="button" class="dock-item active" data-dock="server">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l8.5 4.6v9.2L12 21.2l-8.5-4.6V7.4z"/><path d="M3.5 7.4L12 12l8.5-4.6M12 12v9.2"/></svg>
+      <span>Server</span>
+    </button>
+    <button type="button" class="dock-item" data-dock="settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+      <span>Settings</span>
+    </button>
+    <button type="button" class="dock-item" data-dock="more">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+      <span>More</span>
+    </button>
+  </nav>
+
   <div class="content">
     <header class="topbar">
       <button id="sidebar-open" class="icon-button" aria-label="Open menu" title="Menu">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <!-- On a phone: back from a page to the More list it was opened from. -->
+      <button id="dock-back" class="dock-back" type="button" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        <span>More</span>
       </button>
       <h1 id="page-title">Server</h1>
 
@@ -179,6 +210,19 @@
 
     <!-- --------------------------------------------------------- minecraft -->
     <!-- The server: whether it runs, how to join, who is on. -->
+    <!-- The dock's More page: the sidebar's own rows for everything that has
+         no place of its own in the dock, moved in (not copied) on a phone and
+         moved back on a wide screen. -->
+    <section id="tab-m-more" class="tab m-list-page" data-title="More">
+      <div class="m-list">
+        <div class="nav-group" data-holds-rows="log updates">
+          <p class="nav-group-title">Minecraft</p>
+        </div>
+        <div data-holds="panel"></div>
+      </div>
+      <div class="m-foot"></div>
+    </section>
+
     <section id="tab-server" class="tab active" data-unit="minecraft">
       <div class="grid">
         <article class="card">
@@ -188,6 +232,8 @@
               <span class="muted">One world for Java and Bedrock players together.</span>
             </div>
             <span id="minecraft-state" class="tag">off</span>
+            <!-- On a phone the sidebar's start/stop switch moves here. -->
+            <span class="m-switch-home" id="m-switch-home"></span>
           </div>
           <div id="minecraft-notice" class="verdict" hidden></div>
           <p class="error" id="minecraft-error" hidden></p>
