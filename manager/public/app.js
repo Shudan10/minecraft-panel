@@ -1907,6 +1907,21 @@ function mcButton(player, action, label, extra = '') {
     return `<button type="button" class="ghost mini ${extra}" data-mc-act="${action}" data-mc-name="${escapeHtml(player.name)}" data-mc-uuid="${escapeHtml(player.uuid ?? '')}" data-mc-platform="${player.platform === 'bedrock' ? 'bedrock' : 'java'}">${label}</button>`;
 }
 
+/* "5 min ago", "yesterday 10:41 PM", "Dec 25, 4:58 PM": when someone last tried. */
+function mcWhen(iso) {
+    const t = new Date(iso);
+    if (Number.isNaN(t.getTime())) return '';
+    const mins = Math.round((Date.now() - t) / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return `${mins} min ago`;
+    const time = t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const day = new Date();
+    day.setHours(0, 0, 0, 0);
+    if (t >= day) return `today ${time}`;
+    if (t >= day - 86_400_000) return `yesterday ${time}`;
+    return `${t.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`;
+}
+
 function mcRow(player, note, buttons) {
     return `<div class="media-row">
         <div class="mc-player"><strong>${escapeHtml(player.name)}</strong><span class="tag">${mcEdition(player)}</span>${
@@ -1957,6 +1972,20 @@ function renderMinecraftPlayers() {
                       ]),
                   )
                   .join('');
+
+    // --- tried to join ---
+    const attempts = p.attempts ?? [];
+    $('mc-attempts-count').textContent = String(attempts.length);
+    $('mc-attempts').innerHTML = attempts.length
+        ? attempts
+              .map((a) =>
+                  mcRow(a, `${mcWhen(a.last)}${a.tries > 1 ? ` · ${a.tries} tries` : ''} · from ${a.ip}`, [
+                      mcButton(a, 'allow', 'Add to allow list'),
+                      `<button type="button" class="ghost mini" data-mc-dismiss="${escapeHtml(a.name)}">Dismiss</button>`,
+                  ]),
+              )
+              .join('')
+        : '<p class="muted">Nobody has been turned away.</p>';
 
     // --- allow list ---
     const toggle = $('mc-wl-on');
@@ -2062,6 +2091,20 @@ document.addEventListener('click', async (event) => {
     }
     button.disabled = true;
     await minecraftAct({ action, name, uuid: uuid || undefined, platform });
+});
+
+// Off the tried-to-join list until they try again.
+document.addEventListener('click', async (event) => {
+    const button = event.target.closest?.('[data-mc-dismiss]');
+    if (!button) return;
+    button.disabled = true;
+    try {
+        await api('/api/apps/minecraft/attempts/dismiss', { method: 'POST', body: { name: button.dataset.mcDismiss } });
+    } catch (e) {
+        toast(e.message, 'bad');
+    } finally {
+        loadMinecraftPlayers();
+    }
 });
 
 // --- xbox, playstation, switch ---

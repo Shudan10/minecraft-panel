@@ -906,6 +906,16 @@ route('POST', /^\/api\/apps\/minecraft\/players$/, async (req, res) => {
     }
 });
 
+route('POST', /^\/api\/apps\/minecraft\/attempts\/dismiss$/, async (req, res) => {
+    const body = await readBody(req);
+    try {
+        minecraft.dismissAttempt(body.name);
+        sendJson(res, 200, { ok: true });
+    } catch (err) {
+        fail(res, err.status ?? 500, err.message);
+    }
+});
+
 route('POST', /^\/api\/apps\/minecraft\/command$/, async (req, res) => {
     const body = await readBody(req);
     try {

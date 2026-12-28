@@ -6,7 +6,8 @@ import { pipeline } from 'node:stream/promises';
 import zlib from 'node:zlib';
 import { MINECRAFT_RESERVED_FOLDERS, MINECRAFT_WORLD_RE } from './apps.js';
 import { containerState, docker } from './dockerctl.js';
-import { STACK_LOCAL, hostPath } from './paths.js';
+import { CONF_DIR, STACK_LOCAL, hostPath } from './paths.js';
+import { readJson, writeJson } from './store.js';
 
 /**
  * The Minecraft server's players: who is on, who may join, who runs it, who is
@@ -304,6 +305,80 @@ const withPlatform = (rows) =>
         .map((r) => ({ ...r, platform: platformOf(r.uuid) }))
         .sort((a, b) => String(a.name).localeCompare(String(b.name)));
 
+// -------------------------------------------------------- tried to join ---
+
+/*
+ * Who tried to join and was turned away for not being on the allow list.
+ *
+ * The server says so in its log -- "Disconnecting Steve (/1.2.3.4:5678): You
+ * are not whitelisted on this server!" -- and the log goes when the container
+ * is made again, so each new refusal is kept here, in the panel's own file:
+ * a name, where they came from, when they first and last tried, how often.
+ * Read from where the last look stopped, so it costs little to ask often.
+ */
+const ATTEMPTS_FILE = path.join(CONF_DIR, 'join-attempts.json');
+const MAX_ATTEMPTS = 100;
+const REFUSED_JOIN = /^(\S+)\s.*?Disconnecting (\.?[A-Za-z0-9_]{1,17}) \(\/([0-9A-Fa-f.:\[\]]+):\d+\): You are not white-?listed on this server/;
+
+let attemptsBusy = null;
+
+async function readAttempts() {
+    const store = readJson(ATTEMPTS_FILE, { cursor: null, players: {} });
+    const since = store.cursor ?? `${30 * 24}h`;
+    let out = '';
+    try {
+        ({ stdout: out } = await docker(['logs', '--timestamps', '--since', since, CONTAINER], { timeoutMs: 20_000 }));
+    } catch (err) {
+        out = String(err.stdout ?? '');
+    }
+    let newest = store.cursor;
+    for (const line of out.split('\n')) {
+        const m = REFUSED_JOIN.exec(line);
+        if (!m) continue;
+        const [, ts, name, ip] = m;
+        const key = name.toLowerCase();
+        const p = store.players[key] ?? { name, first: ts, tries: 0 };
+        // A line already counted (the log is read from the last time on,
+        // and that last line comes again) is not counted twice.
+        if (p.last && ts <= p.last) continue;
+        p.name = name;
+        p.ip = ip;
+        p.last = ts;
+        p.tries += 1;
+        p.dismissed = false;
+        store.players[key] = p;
+        if (!newest || ts > newest) newest = ts;
+    }
+    store.cursor = newest;
+    // The most recent hundred are plenty to answer "who has been trying?".
+    const keys = Object.keys(store.players).sort((a, b) => String(store.players[b].last).localeCompare(String(store.players[a].last)));
+    for (const k of keys.slice(MAX_ATTEMPTS)) delete store.players[k];
+    writeJson(ATTEMPTS_FILE, store);
+    return store;
+}
+
+/** The refused joins worth showing: newest first, not dismissed, and not on the list since. */
+export async function joinAttempts(allowed = []) {
+    attemptsBusy ??= readAttempts().finally(() => {
+        attemptsBusy = null;
+    });
+    const store = await attemptsBusy;
+    const listed = new Set(allowed.map((p) => String(p.name).toLowerCase()));
+    return Object.values(store.players)
+        .filter((p) => !p.dismissed && !listed.has(p.name.toLowerCase()))
+        .sort((a, b) => String(b.last).localeCompare(String(a.last)))
+        .map((p) => ({ name: p.name, platform: p.name.startsWith(BEDROCK_PREFIX) ? 'bedrock' : 'java', ip: p.ip, first: p.first, last: p.last, tries: p.tries }));
+}
+
+/** Takes someone off the tried-to-join list until they try again. */
+export function dismissAttempt(name) {
+    const store = readJson(ATTEMPTS_FILE, { cursor: null, players: {} });
+    const p = store.players[String(name ?? '').toLowerCase()];
+    if (!p) throw userError('That player is not on the list.', 404);
+    p.dismissed = true;
+    writeJson(ATTEMPTS_FILE, store);
+}
+
 /** Everything the Players page shows, in one call. */
 export async function snapshot() {
     const state = await containerState(CONTAINER);
@@ -318,6 +393,7 @@ export async function snapshot() {
         ops: [],
         bans: [],
         ipBans: [],
+        attempts: [],
     };
     // Not installed means no volume, and mounting one that does not exist
     // would create it -- an empty volume nobody asked for.
@@ -336,6 +412,8 @@ export async function snapshot() {
     base.ops = withPlatform(parseList(files['ops.json']));
     base.bans = withPlatform(parseList(files['banned-players.json']));
     base.ipBans = parseList(files['banned-ips.json']);
+
+    base.attempts = await joinAttempts(base.whitelist).catch(() => []);
 
     if (state.running) {
         try {

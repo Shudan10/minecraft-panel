@@ -101,9 +101,19 @@ body::before { background: none; }
 /* Images people upload (world icons and so on) stay smooth. */
 img { image-rendering: auto; }
 
-h1, h2, h3, .brand, .meter-pct, .nav-item, .subtab-btn, legend, th, .kv dt, .pill {
+h1, h2, h3, .brand, .nav-item, .subtab-btn, legend, th, .kv dt, .pill {
     font-family: var(--pixel);
 }
+
+/* Numbers stay in a plain font, whatever the theme: a reading of the disk,
+   the memory or the processor is for reading at a glance, and the pixel
+   font's 1, 7 and 4 are too alike at that size. */
+.meter-pct, .bigstat span, .kv dd {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+}
+.meter-pct { font-weight: 700; }
 
 a { color: var(--accent); }
 :focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
