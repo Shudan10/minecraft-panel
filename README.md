@@ -161,10 +161,12 @@ itself: See update goes to the Updates page, and Later hides the banner in that
 browser until a newer version comes along. Checking asks GitHub and Docker Hub
 and sends them nothing about your server beyond the request itself.
 
-The Updates page has both: the `itzg/minecraft-server` image (and a Restart,
-which fetches the newest Paper and Geyser), and the panel's own update, which
-downloads this repository, rebuilds the panel and restarts it while the server
-keeps running.
+The Updates page has both: the panel's own update, which downloads this
+repository, rebuilds the panel and restarts it while the server keeps running,
+and the `itzg/minecraft-server` image (and a Restart, which fetches the newest
+Paper and Geyser). While the panel updates, the whole window shows its
+progress: a bar, the four steps and the updater's output as it goes (kept in
+`conf/last-update.log`), and it reloads onto the new version by itself.
 
 ## Where things live
 

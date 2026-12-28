@@ -542,3 +542,104 @@ pre {
     .m-switch-home { display: inline-flex; align-items: center; margin-left: 10px; }
     .m-switch-home .switch { margin: 0; }
 }
+
+/* ------------------------------------------------------ update screen -- */
+/*
+ * The whole window while the panel updates: a loading screen from the game.
+ * Dirt behind, the title in white pixel type, a green bar with its
+ * percentage, the four steps as slots, and the updater's own output.
+ */
+.update-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+    background: #3b2a1d var(--tex-dirt) 0 0 / 64px 64px;
+    box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / 0.45);
+    color: #ffffff;
+    image-rendering: pixelated;
+    overflow-y: auto;
+}
+.update-screen[hidden] { display: none; }
+.us-card { width: min(940px, 100%); }
+.us-head { display: flex; align-items: center; gap: 14px; }
+.us-mark { width: 48px; height: 48px; filter: drop-shadow(3px 3px 0 #000000); }
+.us-head h2 {
+    margin: 0;
+    font-family: var(--pixel);
+    font-size: clamp(24px, 4.5vw, 38px);
+    font-weight: 400;
+    color: #ffffff;
+    text-shadow: 3px 3px 0 #000000;
+}
+.us-sub { margin: 10px 0 22px; color: #e0e0e0; font-size: 16px; text-shadow: 2px 2px 0 #000000; }
+
+/* The bar: a black frame, a dark track and the XP green. */
+.us-bar {
+    height: 18px;
+    padding: 2px;
+    background: #1a1a1a;
+    border: 2px solid #000000;
+    box-shadow: inset 2px 2px 0 #000000, 3px 3px 0 rgb(0 0 0 / 0.5);
+}
+.us-bar i {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: #80d94a;
+    box-shadow: inset 0 3px 0 #b8f28c, inset 0 -3px 0 #3c8527;
+    transition: width 0.6s steps(12, end);
+}
+.us-pct {
+    margin-top: 8px;
+    text-align: right;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    font-size: 16px;
+    text-shadow: 2px 2px 0 #000000;
+}
+
+/* The four steps as inventory slots. */
+.us-steps {
+    list-style: none;
+    padding: 0;
+    margin: 14px 0 18px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+.us-steps li {
+    padding: 10px 12px;
+    background: #8b8b8b;
+    border: 2px solid #000000;
+    box-shadow: inset 2px 2px 0 #373737, inset -2px -2px 0 #ffffff;
+    color: #3f3f3f;
+    font-family: var(--pixel);
+    font-size: 15px;
+}
+.us-steps li.now { background: #c6c6c6; color: #24561a; box-shadow: inset 3px 3px 0 #ffffff, inset -3px -3px 0 #555555, 0 0 0 2px #80d94a; }
+.us-steps li.done { background: #c6c6c6; color: #24561a; }
+.us-steps li.done::before { content: "✓ "; }
+.us-steps li.failed { background: #c6c6c6; color: #8e1b14; box-shadow: inset 3px 3px 0 #ffffff, inset -3px -3px 0 #555555, 0 0 0 2px #ff7a6e; }
+
+.us-log {
+    height: min(38vh, 300px);
+    overflow: auto;
+    margin: 0;
+    padding: 12px 14px;
+    background: rgb(0 0 0 / 0.75);
+    border: 2px solid #000000;
+    color: #d8d8d8;
+    font: 12.5px/1.45 var(--mono);
+    white-space: pre-wrap;
+    word-break: break-all;
+    image-rendering: auto;
+}
+.us-actions { margin-top: 16px; display: flex; gap: 10px; }
+@media (max-width: 640px) {
+    .us-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

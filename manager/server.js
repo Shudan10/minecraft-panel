@@ -1251,6 +1251,9 @@ route('GET', /^\/api\/system\/updates$/, async (req, res) => {
 route('GET', /^\/api\/system\/panel-update\/status$/, async (req, res) =>
     sendJson(res, 200, selfservice.updateProgress()));
 
+route('GET', /^\/api\/system\/panel-update\/log$/, async (req, res, match, url) =>
+    sendJson(res, 200, selfservice.updateLog(Number(url.searchParams.get('from')) || 0)));
+
 route('POST', /^\/api\/system\/panel-update$/, async (req, res) => {
     const body = await readBody(req);
     try {

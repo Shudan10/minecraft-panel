@@ -1106,5 +1106,20 @@
 </div>
 
 <script type="module" src="/app.js"></script>
+<!-- The whole window while the panel updates itself. Driven by app.js
+     (openUpdateScreen), which follows the updater's files until the new
+     version answers, then reloads onto it. -->
+<div class="update-screen" id="update-screen" hidden>
+  <div class="us-card">
+    <div class="us-head"><img class="us-mark" src="/favicon.svg" alt=""><h2 id="us-title">Updating Minecraft Panel</h2></div>
+    <p class="us-sub" id="us-sub">Please wait. The panel restarts by itself at the end. The Minecraft server keeps running.</p>
+    <div class="us-bar"><i id="us-fill"></i></div>
+    <div class="us-pct" id="us-pct">0%</div>
+    <ol class="us-steps" id="us-steps"></ol>
+    <pre class="us-log" id="us-log"></pre>
+    <div class="us-actions" id="us-actions" hidden><button class="primary" id="us-close">Close</button></div>
+  </div>
+</div>
+
 </body>
 </html>
