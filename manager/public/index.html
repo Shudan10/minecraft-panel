@@ -225,7 +225,7 @@
 
     <section id="tab-server" class="tab active" data-unit="minecraft">
       <div class="grid">
-        <article class="card">
+        <article class="card span2">
           <div class="toggle-row">
             <div class="toggle-text">
               <strong>Run Minecraft</strong>
@@ -270,18 +270,6 @@
               through the Friends tab instead; see the card below.
             </p>
           </div>
-        </article>
-
-        <article class="card">
-          <h3>Players online <span id="mc-online-count" class="tag">–</span></h3>
-          <div id="mc-online" class="media-list"><p class="muted">The server is not running.</p></div>
-          <p class="hint">Bedrock players appear with a dot in front of their name. That is how the Java side of the server tells them apart.</p>
-        </article>
-
-        <article class="card span2">
-          <h3>Tried to join <span id="mc-attempts-count" class="tag">0</span></h3>
-          <div id="mc-attempts" class="media-list"><p class="muted">Nobody has been turned away.</p></div>
-          <p class="hint">People the server turned away because they are not on the allow list. Add them and they can join next time they try.</p>
         </article>
 
         <article class="card span2" id="mc-consoles-card">
@@ -372,6 +360,18 @@
     <section id="tab-players" class="tab" data-unit="minecraft">
       <div id="mc-players-note" class="verdict" hidden></div>
       <div class="grid">
+        <article class="card">
+          <h3>Players online <span id="mc-online-count" class="tag">–</span></h3>
+          <div id="mc-online" class="media-list"><p class="muted">The server is not running.</p></div>
+          <p class="hint">Bedrock players appear with a dot in front of their name. That is how the Java side of the server tells them apart.</p>
+        </article>
+
+        <article class="card">
+          <h3>Tried to join <span id="mc-attempts-count" class="tag">0</span></h3>
+          <div id="mc-attempts" class="media-list"><p class="muted">Nobody has been turned away.</p></div>
+          <p class="hint">People the server turned away because they are not on the allow list. Add them and they can join next time they try.</p>
+        </article>
+
         <article class="card span2">
           <h3>Who can join</h3>
           <label class="check"><input type="checkbox" id="mc-wl-on"> Only players on this list can join</label>
