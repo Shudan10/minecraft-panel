@@ -148,7 +148,10 @@ export async function rescan(name) {
 /** What the banner should show now. Read often, so it only ever reads memory and docker. */
 export async function pending() {
     const installed = await scannableApps();
-    return [...found.values()].filter((item) => item.key === 'panel' || installed.includes(item.key));
+    // The control panel first, whatever order the scan found things in.
+    return [...found.values()]
+        .sort((a, b) => (b.key === 'panel') - (a.key === 'panel'))
+        .filter((item) => item.key === 'panel' || installed.includes(item.key));
 }
 
 export function start(logger) {

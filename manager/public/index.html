@@ -651,25 +651,6 @@
     <section id="tab-updates" class="tab">
       <div class="grid">
         <article class="card span2">
-          <h3>The Minecraft server</h3>
-          <p class="muted">
-            There are two parts. The <code>itzg/minecraft-server</code> image is
-            the container and its Java runtime, and it is checked here against
-            Docker Hub. The game itself (Paper) and the Bedrock bridge (Geyser
-            and Floodgate) are downloaded fresh each time the server starts, so
-            a <strong>Restart</strong> is what brings those up to date.
-          </p>
-          <div id="minecraft-build" class="verdict"></div>
-          <div class="row">
-            <button type="button" id="minecraft-check" class="ghost">Check for update</button>
-            <button type="button" id="minecraft-update" class="primary" disabled>Update the image</button>
-            <button type="button" class="ghost" data-app-action="minecraft/restart">Restart for the newest Paper and Geyser</button>
-          </div>
-          <p class="status-line" id="minecraft-check-status"><span class="status-dot"></span><span class="status-body"><span class="status-head">Checked against Docker Hub every hour. Check for update asks right now.</span></span></p>
-          <p class="hint">When Bedrock players suddenly cannot join, it is usually because their game updated before Geyser did. A restart a day or two later fixes it.</p>
-        </article>
-
-        <article class="card span2">
           <h3>Update the control panel</h3>
           <p class="muted">
             This updates the panel itself. It downloads the latest files,
@@ -696,6 +677,25 @@
             page will say so and come back on its own.
           </p>
           <div id="global-update-result" class="verdict" hidden></div>
+        </article>
+
+        <article class="card span2">
+          <h3>The Minecraft server</h3>
+          <p class="muted">
+            There are two parts. The <code>itzg/minecraft-server</code> image is
+            the container and its Java runtime, and it is checked here against
+            Docker Hub. The game itself (Paper) and the Bedrock bridge (Geyser
+            and Floodgate) are downloaded fresh each time the server starts, so
+            a <strong>Restart</strong> is what brings those up to date.
+          </p>
+          <div id="minecraft-build" class="verdict"></div>
+          <div class="row">
+            <button type="button" id="minecraft-check" class="ghost">Check for update</button>
+            <button type="button" id="minecraft-update" class="primary" disabled>Update the image</button>
+            <button type="button" class="ghost" data-app-action="minecraft/restart">Restart for the newest Paper and Geyser</button>
+          </div>
+          <p class="status-line" id="minecraft-check-status"><span class="status-dot"></span><span class="status-body"><span class="status-head">Checked against Docker Hub every hour. Check for update asks right now.</span></span></p>
+          <p class="hint">When Bedrock players suddenly cannot join, it is usually because their game updated before Geyser did. A restart a day or two later fixes it.</p>
         </article>
       </div>
     </section>
